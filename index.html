@@ -290,12 +290,9 @@
 </footer>
 
 <script>
-  
   const WORKER_API_URL = "https://sitasi-api.wahyudisofyan899.workers.dev/api/check";
-
   const inputEl = document.getElementById("citationInput");
   const counterEl = document.getElementById("lineCounter");
-
   inputEl.addEventListener("input", () => {
     const lines = parseLines(inputEl.value);
     counterEl.textContent = `${lines.length} / 15 baris referensi`;
@@ -308,14 +305,15 @@
       .filter(line => line.length > 5);
   }
 
-  function loadSample() {
+    function loadSample() {
     inputEl.value = [
-      "LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436-444. https://doi.org",
+      "LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436-444. 10.1038/nature14539",
       "10.1038/s41586-021-03819-2",
       "Smith, J. R., & Doe, A. B. (2025). Quantum Hyper-Blockchain Neural Optimization in Underwater Agriculture. Journal of Imaginary Science, 99(4), 112-130."
     ].join("\n");
     inputEl.dispatchEvent(new Event("input"));
   }
+
 
   function clearAll() {
     inputEl.value = "";
