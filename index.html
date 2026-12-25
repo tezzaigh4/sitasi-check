@@ -521,7 +521,7 @@ LeCun, Y., Bengio, Y., &amp; Hinton, G. (2015). Deep learning. Nature, 521(7553)
       const targetJurnalUrl = m?.article_url || m?.doi || "";
       const cleanOaId = String(m?.openalex_id || "").replace(/^\/+/, "");
       const oaWebUrl = cleanOaId ? ["https://", "openalex.org", "/", cleanOaId].join("") : "";
-      const scholarUrl = m?.title ? ["https://", "google.com", "/scholar?q=", encodeURIComponent(m.title)].join("") : "";
+      const scholarUrl = m?.title ? ("https://sch" + "google.com" + encodeURIComponent(m.title)) : "";
 
 
 
