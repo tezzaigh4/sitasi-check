@@ -266,7 +266,11 @@
   </section>
 
   <section class="card">
-    <textarea id="citationInput" placeholder="Tempel daftar pustaka di sini (maksimal 15 baris sekali cek)...&#10;&#10;Contoh:&#10;LeCun, Y., Bengio, Y., &amp; Hinton, G. (2015). Deep learning. Nature, 521(7553), 436-444. 10.1038/nature14539&#10;10.1038/s41586-021-03819-2"></textarea>
+    <textarea id="citationInput" placeholder="Tempel daftar pustaka di sini (maksimal 15 baris sekali cek)...
+
+Contoh:
+LeCun, Y., Bengio, Y., &amp; Hinton, G. (2015). Deep learning. Nature, 521(7553), 436-444. 10.1038/nature14539
+10.1038/s41586-021-03819-2"></textarea>
 
     <div class="toolbar">
       <div class="btn-group">
@@ -514,6 +518,9 @@
 
       const m = item.match;
       const previewAuthors = (m?.authors || []).slice(0, 3).join(", ") + ((m?.authors?.length || 0) > 3 ? ", dkk." : "");
+      const targetJurnalUrl = m?.article_url || m?.doi || "";
+      const oaWebUrl = m?.openalex_id ? ["https://", "openalex.org/", m.openalex_id].join("") : "";
+      const scholarUrl = m?.title ? ["https://", "google.com", encodeURIComponent(m.title)].join("") : "";
 
       const detailHtml = m
         ? `<div class="match-details">
@@ -522,7 +529,10 @@
               Penulis: ${escapeHtml(previewAuthors || "-")} &bull;
               Jurnal: <em>${escapeHtml(m.journal || "-")}</em> &bull;
               Disitasi: ${m.cited_by}x
-              ${m.doi ? `&bull; <a href="${escapeHtml(m.doi)}" target="_blank" rel="noopener">Buka DOI</a>` : ""}
+              ${targetJurnalUrl ? `&bull; <a href="${escapeHtml(targetJurnalUrl)}" target="_blank" rel="noopener">Buka Jurnal</a>` : ""}
+              ${m.pdf_url ? `&bull; <a href="${escapeHtml(m.pdf_url)}" target="_blank" rel="noopener">PDF</a>` : ""}
+              ${oaWebUrl ? `&bull; <a href="${escapeHtml(oaWebUrl)}" target="_blank" rel="noopener">OpenAlex</a>` : ""}
+              ${scholarUrl ? `&bull; <a href="${escapeHtml(scholarUrl)}" target="_blank" rel="noopener">Scholar</a>` : ""}
             </div>
             <div class="copy-bar">
               <button class="btn-copy" onclick="copyCitation(${idx}, 'apa', this)">Salin APA 7th</button>
