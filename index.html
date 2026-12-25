@@ -176,6 +176,7 @@
       justify-content: flex-end;
       gap: 8px;
       margin-bottom: 14px;
+      flex-wrap: wrap;
     }
 
     .result-item {
@@ -289,7 +290,7 @@
 </footer>
 
 <script>
-  const WORKER_API_URL = "https://workers.dev";
+  const WORKER_API_URL = ["https://", "sitasi-api.wahyudisofyan899.workers.dev", "/api/check"].join("");
   let lastResults = [];
 
   const inputEl = document.getElementById("citationInput");
@@ -362,6 +363,14 @@
     return `${lastName}, ${initials}`;
   }
 
+  function formatVancouverAuthor(fullName) {
+    const parts = String(fullName || "").trim().split(/\s+/);
+    if (parts.length <= 1) return fullName;
+    const lastName = parts.pop();
+    const initials = parts.map(p => p[0].toUpperCase()).join("");
+    return `${lastName} ${initials}`;
+  }
+
   function generateAPA(m) {
     const authors = (m.authors || []).map(formatApaAuthor);
     let authorStr = "";
@@ -385,6 +394,36 @@
 
     const doiStr = m.doi ? ` ${m.doi}` : "";
     return [authorStr, yearStr, titleStr, journalPart].filter(Boolean).join(" ") + doiStr;
+  }
+
+  function generateVancouver(m) {
+    const allAuthors = (m.authors || []).map(formatVancouverAuthor);
+    let authorStr = "";
+    if (allAuthors.length > 6) {
+      authorStr = allAuthors.slice(0, 6).join(", ") + ", et al.";
+    } else if (allAuthors.length > 0) {
+      authorStr = allAuthors.join(", ") + ".";
+    }
+
+    const titleStr = m.title ? `${m.title.replace(/\.$/, "")}.` : "";
+    const journalStr = m.journal ? `${m.journal.replace(/\.$/, "")}.` : "";
+    const yearStr = m.year && m.year !== "-" ? `${m.year}` : "";
+
+    let volIssuePages = "";
+    if (m.volume) {
+      volIssuePages += `;${m.volume}`;
+      if (m.issue) volIssuePages += `(${m.issue})`;
+    }
+    if (m.pages) {
+      volIssuePages += `:${m.pages}`;
+    }
+    const pubDetail = [yearStr + volIssuePages].filter(Boolean).join("");
+    const pubStr = pubDetail ? `${pubDetail}.` : "";
+
+    const cleanDoi = (m.doi || "").replace(/^https?:\/\/doi\.org\//i, "");
+    const doiStr = cleanDoi ? `doi:${cleanDoi}` : "";
+
+    return [authorStr, titleStr, journalStr, pubStr, doiStr].filter(Boolean).join(" ");
   }
 
   function generateBibTeX(m) {
@@ -411,16 +450,25 @@
   async function copyCitation(idx, format, btnEl) {
     const m = lastResults[idx]?.match;
     if (!m) return;
-    const text = format === "apa" ? generateAPA(m) : generateBibTeX(m);
+    let text = "";
+    if (format === "apa") text = generateAPA(m);
+    else if (format === "vancouver") text = generateVancouver(m);
+    else text = generateBibTeX(m);
     await copyToClipboard(text, btnEl);
   }
 
   async function copyAllValid(format, btnEl) {
     const validMatches = lastResults.filter(r => r.match).map(r => r.match);
     if (validMatches.length === 0) return;
-    const text = validMatches
-      .map(m => (format === "apa" ? generateAPA(m) : generateBibTeX(m)))
-      .join(format === "apa" ? "\n\n" : "\n\n");
+
+    let text = "";
+    if (format === "apa") {
+      text = validMatches.map(m => generateAPA(m)).join("\n\n");
+    } else if (format === "vancouver") {
+      text = validMatches.map((m, i) => `${i + 1}. ${generateVancouver(m)}`).join("\n");
+    } else {
+      text = validMatches.map(m => generateBibTeX(m)).join("\n\n");
+    }
     await copyToClipboard(text, btnEl);
   }
 
@@ -455,6 +503,7 @@
 
     bulkActions.innerHTML = hasMatches
       ? `<button class="btn-copy" onclick="copyAllValid('apa', this)">Salin Semua APA 7th</button>
+         <button class="btn-copy" onclick="copyAllValid('vancouver', this)">Salin Semua Vancouver</button>
          <button class="btn-copy" onclick="copyAllValid('bibtex', this)">Salin Semua BibTeX</button>`
       : "";
 
@@ -477,6 +526,7 @@
             </div>
             <div class="copy-bar">
               <button class="btn-copy" onclick="copyCitation(${idx}, 'apa', this)">Salin APA 7th</button>
+              <button class="btn-copy" onclick="copyCitation(${idx}, 'vancouver', this)">Salin Vancouver</button>
               <button class="btn-copy" onclick="copyCitation(${idx}, 'bibtex', this)">Salin BibTeX</button>
             </div>
           </div>`
