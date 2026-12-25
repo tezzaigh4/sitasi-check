@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SitasiCheck — Cek Keaslian Daftar Pustaka, DOI & Status Retraksi</title>
+  <meta name="description" content="Validasi daftar pustaka otomatis untuk mendeteksi referensi fiktif buatan AI, artikel yang ditarik (retracted), dan jurnal predator." />
+  <link rel="icon" type="image/png" href="https://jsdelivr.net" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --green-bg: #dcfce7;
+      --green-text: #166534;
+      --amber-bg: #fef3c7;
+      --amber-text: #92400e;
+      --red-bg: #fee2e2;
+      --red-text: #991b1b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 14px;
+      font-size: 0.875rem;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .nav-links a:hover { color: var(--primary); }
+
+    .container {
+      max-width: 960px;
+      margin: 28px auto;
+      padding: 0 18px;
+    }
+
+    .hero {
+      margin-bottom: 22px;
+    }
+
+    .hero h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .hero p {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      margin-bottom: 24px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 170px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.92rem;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    textarea:focus { border-color: var(--primary); }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 14px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: background 0.2s, opacity 0.2s;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: #f1f5f9;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover { background: #e2e8f0; }
+
+    .hint {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      text-align: center;
+    }
+
+    .stat-num {
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    .stat-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .result-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .badge-valid { background: var(--green-bg); color: var(--green-text); }
+    .badge-warning { background: var(--amber-bg); color: var(--amber-text); }
+    .badge-danger { background: var(--red-bg); color: var(--red-text); }
+
+    .raw-quote {
+      font-size: 0.86rem;
+      color: var(--muted);
+      background: #f8fafc;
+      padding: 8px 12px;
+      border-left: 3px solid var(--border);
+      border-radius: 4px;
+      margin-bottom: 10px;
+      word-break: break-word;
+    }
+
+    .match-details {
+      font-size: 0.9rem;
+    }
+
+    .match-details strong { color: var(--text); }
+    .match-meta {
+      font-size: 0.83rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .match-meta a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    .match-meta a:hover { text-decoration: underline; }
+
+    footer {
+      text-align: center;
+      padding: 24px 16px;
+      color: var(--muted);
+      font-size: 0.83rem;
+      border-top: 1px solid var(--border);
+      margin-top: 40px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <a href="/" class="brand">SitasiCheck</a>
+  <nav class="nav-links">
+    <a href="https://kelasdata.my.id" target="_blank">TzDevPortal</a>
+    <a href="https://kelasdata.my.id" target="_blank">JurnalFinder</a>
+    <a href="https://kelasdata.my.id" target="_blank">JurnalCheck</a>
+  </nav>
+</header>
+
+<main class="container">
+  <section class="hero">
+    <h1>Cek Keaslian Sitasi &amp; Daftar Pustaka</h1>
+    <p>Tempel daftar pustaka (1 referensi per baris) untuk memverifikasi keberadaan DOI, mendeteksi sitasi fiktif AI, artikel yang ditarik (retracted), serta jurnal terindikasi predator.</p>
+  </section>
+
+  <section class="card">
+    <textarea id="citationInput" placeholder="Tempel daftar pustaka di sini (maksimal 15 baris sekali cek)...&#10;&#10;Contoh:&#10;Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A. N., ... &amp; Polosukhin, I. (2017). Attention is all you need. Advances in neural information processing systems, 30.&#10;10.1038/s41586-021-03819-2"></textarea>
+
+    <div class="toolbar">
+      <div class="btn-group">
+        <button id="checkBtn" class="btn-primary" onclick="runCheck()">Periksa Sitasi</button>
+        <button class="btn-secondary" onclick="loadSample()">Isi Contoh</button>
+        <button class="btn-secondary" onclick="clearAll()">Bersihkan</button>
+      </div>
+      <span class="hint" id="lineCounter">0 / 15 baris referensi</span>
+    </div>
+  </section>
+
+  <section id="resultSection" style="display:none;">
+    <div class="summary-grid" id="summaryGrid"></div>
+    <div id="resultsList"></div>
+  </section>
+</main>
+
+<footer>
+  SitasiCheck — Validasi Referensi Akademik terintegrasi Crossref, OpenAlex &amp; JurnalCheck | Coder by <strong>tezzaigha24</strong>
+</footer>
+
+<script>
+  // Ganti dengan URL Cloudflare Worker sitasi-api milikmu
+  const WORKER_API_URL = "https://workers.dev";
+
+  const inputEl = document.getElementById("citationInput");
+  const counterEl = document.getElementById("lineCounter");
+
+  inputEl.addEventListener("input", () => {
+    const lines = parseLines(inputEl.value);
+    counterEl.textContent = `${lines.length} / 15 baris referensi`;
+  });
+
+  function parseLines(text) {
+    return text
+      .split(/\r?\n/)
+      .map(line => line.trim())
+      .filter(line => line.length > 5);
+  }
+
+  function loadSample() {
+    inputEl.value = [
+      "LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436-444. https://doi.org",
+      "10.1038/s41586-021-03819-2",
+      "Smith, J. R., & Doe, A. B. (2025). Quantum Hyper-Blockchain Neural Optimization in Underwater Agriculture. Journal of Imaginary Science, 99(4), 112-130."
+    ].join("\n");
+    inputEl.dispatchEvent(new Event("input"));
+  }
+
+  function clearAll() {
+    inputEl.value = "";
+    inputEl.dispatchEvent(new Event("input"));
+    document.getElementById("resultSection").style.display = "none";
+  }
+
+  async function runCheck() {
+    const citations = parseLines(inputEl.value);
+    if (citations.length === 0) {
+      alert("Silakan masukkan minimal 1 baris referensi terlebih dahulu.");
+      return;
+    }
+
+    const btn = document.getElementById("checkBtn");
+    btn.disabled = true;
+    btn.textContent = "Memverifikasi...";
+
+    try {
+      const response = await fetch(WORKER_API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ citations: citations.slice(0, 15) })
+      });
+
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Gagal memproses permintaan");
+
+      renderResults(data.results || []);
+    } catch (err) {
+      alert("Terjadi kesalahan koneksi ke server: " + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Periksa Sitasi";
+    }
+  }
+
+  function renderResults(results) {
+    const section = document.getElementById("resultSection");
+    const summaryGrid = document.getElementById("summaryGrid");
+    const list = document.getElementById("resultsList");
+
+    const validCount = results.filter(r => r.status === "VALID").length;
+    const warnCount = results.filter(r => r.status === "NOT_FOUND").length;
+    const dangerCount = results.filter(r => r.status === "RETRACTED" || r.status === "PREDATORY").length;
+
+    summaryGrid.innerHTML = `
+      <div class="stat-box"><div class="stat-num">${results.length}</div><div class="stat-label">Total Diperiksa</div></div>
+      <div class="stat-box"><div class="stat-num" style="color:#166534;">${validCount}</div><div class="stat-label">Terverifikasi</div></div>
+      <div class="stat-box"><div class="stat-num" style="color:#92400e;">${warnCount}</div><div class="stat-label">Tidak Ditemukan</div></div>
+      <div class="stat-box"><div class="stat-num" style="color:#991b1b;">${dangerCount}</div><div class="stat-label">Retracted / Predator</div></div>
+    `;
+
+    list.innerHTML = results.map((item, idx) => {
+      let badgeClass = "badge-valid";
+      if (item.status === "NOT_FOUND") badgeClass = "badge-warning";
+      if (item.status === "RETRACTED" || item.status === "PREDATORY") badgeClass = "badge-danger";
+
+      const m = item.match;
+      const detailHtml = m
+        ? `<div class="match-details">
+            <strong>${escapeHtml(m.title)}</strong> (${m.year || "-"})
+            <div class="match-meta">
+              Penulis: ${escapeHtml((m.authors || []).join(", ") || "-")} &bull;
+              Jurnal: <em>${escapeHtml(m.journal || "-")}</em> &bull;
+              Disitasi: ${m.cited_by}x
+              ${m.doi ? `&bull; <a href="${escapeHtml(m.doi)}" target="_blank" rel="noopener">Buka DOI</a>` : ""}
+            </div>
+          </div>`
+        : `<div class="match-meta">Tidak ditemukan kecocokan di database OpenAlex/Crossref. Pastikan ejaan judul atau nomor DOI sudah benar.</div>`;
+
+      return `
+        <div class="result-item">
+          <div class="result-header">
+            <strong>#${idx + 1}</strong>
+            <span class="badge ${badgeClass}">${escapeHtml(item.badge)}</span>
+          </div>
+          <div class="raw-quote">${escapeHtml(item.input)}</div>
+          ${detailHtml}
+        </div>
+      `;
+    }).join("");
+
+    section.style.display = "block";
+    section.scrollIntoView({ behavior: "smooth" });
+  }
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+</script>
+
+</body>
+</html>
