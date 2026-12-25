@@ -72,20 +72,9 @@
       padding: 0 18px;
     }
 
-    .hero {
-      margin-bottom: 22px;
-    }
-
-    .hero h1 {
-      font-size: 1.6rem;
-      font-weight: 700;
-      margin-bottom: 6px;
-    }
-
-    .hero p {
-      color: var(--muted);
-      font-size: 0.95rem;
-    }
+    .hero { margin-bottom: 22px; }
+    .hero h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 6px; }
+    .hero p { color: var(--muted); font-size: 0.95rem; }
 
     .card {
       background: var(--surface);
@@ -133,14 +122,10 @@
       padding: 10px 18px;
       font-size: 0.9rem;
       font-weight: 600;
-      transition: background 0.2s, opacity 0.2s;
+      transition: background 0.2s, opacity 0.2s, border-color 0.2s;
     }
 
-    .btn-primary {
-      background: var(--primary);
-      color: #ffffff;
-    }
-
+    .btn-primary { background: var(--primary); color: #ffffff; }
     .btn-primary:hover { background: var(--primary-hover); }
     .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
 
@@ -149,19 +134,30 @@
       color: var(--text);
       border: 1px solid var(--border);
     }
-
     .btn-secondary:hover { background: #e2e8f0; }
 
-    .hint {
-      font-size: 0.82rem;
-      color: var(--muted);
+    .btn-copy {
+      background: #f8fafc;
+      color: #334155;
+      border: 1px solid var(--border);
+      padding: 5px 11px;
+      font-size: 0.78rem;
+      border-radius: 6px;
+      font-weight: 600;
     }
+    .btn-copy:hover {
+      background: #eff6ff;
+      color: var(--primary);
+      border-color: #bfdbfe;
+    }
+
+    .hint { font-size: 0.82rem; color: var(--muted); }
 
     .summary-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
       gap: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
 
     .stat-box {
@@ -172,14 +168,14 @@
       text-align: center;
     }
 
-    .stat-num {
-      font-size: 1.5rem;
-      font-weight: 700;
-    }
+    .stat-num { font-size: 1.5rem; font-weight: 700; }
+    .stat-label { font-size: 0.82rem; color: var(--muted); }
 
-    .stat-label {
-      font-size: 0.82rem;
-      color: var(--muted);
+    .bulk-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-bottom: 14px;
     }
 
     .result-item {
@@ -221,10 +217,7 @@
       word-break: break-word;
     }
 
-    .match-details {
-      font-size: 0.9rem;
-    }
-
+    .match-details { font-size: 0.9rem; }
     .match-details strong { color: var(--text); }
     .match-meta {
       font-size: 0.83rem;
@@ -232,12 +225,17 @@
       margin-top: 4px;
     }
 
-    .match-meta a {
-      color: var(--primary);
-      text-decoration: none;
-    }
-
+    .match-meta a { color: var(--primary); text-decoration: none; }
     .match-meta a:hover { text-decoration: underline; }
+
+    .copy-bar {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      flex-wrap: wrap;
+    }
 
     footer {
       text-align: center;
@@ -255,8 +253,8 @@
   <a href="/" class="brand">SitasiCheck</a>
   <nav class="nav-links">
     <a href="https://kelasdata.my.id" target="_blank">TzDevPortal</a>
-    <a href="https://jurnal.kelasdata.my.id" target="_blank">JurnalFinder</a>
-    <a href="https://cekjurnal.kelasdata.my.id" target="_blank">JurnalCheck</a>
+    <a href="https://kelasdata.my.id" target="_blank">JurnalFinder</a>
+    <a href="https://kelasdata.my.id" target="_blank">JurnalCheck</a>
   </nav>
 </header>
 
@@ -267,7 +265,7 @@
   </section>
 
   <section class="card">
-    <textarea id="citationInput" placeholder="Tempel daftar pustaka di sini (maksimal 15 baris sekali cek)...&#10;&#10;Contoh:&#10;Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A. N., ... &amp; Polosukhin, I. (2017). Attention is all you need. Advances in neural information processing systems, 30.&#10;10.1038/s41586-021-03819-2"></textarea>
+    <textarea id="citationInput" placeholder="Tempel daftar pustaka di sini (maksimal 15 baris sekali cek)...&#10;&#10;Contoh:&#10;LeCun, Y., Bengio, Y., &amp; Hinton, G. (2015). Deep learning. Nature, 521(7553), 436-444. 10.1038/nature14539&#10;10.1038/s41586-021-03819-2"></textarea>
 
     <div class="toolbar">
       <div class="btn-group">
@@ -281,6 +279,7 @@
 
   <section id="resultSection" style="display:none;">
     <div class="summary-grid" id="summaryGrid"></div>
+    <div class="bulk-actions" id="bulkActions"></div>
     <div id="resultsList"></div>
   </section>
 </main>
@@ -290,9 +289,12 @@
 </footer>
 
 <script>
-  const WORKER_API_URL = "https://sitasi-api.wahyudisofyan899.workers.dev/api/check";
+  const WORKER_API_URL = "https://workers.dev";
+  let lastResults = [];
+
   const inputEl = document.getElementById("citationInput");
   const counterEl = document.getElementById("lineCounter");
+
   inputEl.addEventListener("input", () => {
     const lines = parseLines(inputEl.value);
     counterEl.textContent = `${lines.length} / 15 baris referensi`;
@@ -305,7 +307,7 @@
       .filter(line => line.length > 5);
   }
 
-    function loadSample() {
+  function loadSample() {
     inputEl.value = [
       "LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436-444. 10.1038/nature14539",
       "10.1038/s41586-021-03819-2",
@@ -314,11 +316,11 @@
     inputEl.dispatchEvent(new Event("input"));
   }
 
-
   function clearAll() {
     inputEl.value = "";
     inputEl.dispatchEvent(new Event("input"));
     document.getElementById("resultSection").style.display = "none";
+    lastResults = [];
   }
 
   async function runCheck() {
@@ -342,7 +344,8 @@
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Gagal memproses permintaan");
 
-      renderResults(data.results || []);
+      lastResults = data.results || [];
+      renderResults(lastResults);
     } catch (err) {
       alert("Terjadi kesalahan koneksi ke server: " + err.message);
     } finally {
@@ -351,14 +354,97 @@
     }
   }
 
+  function formatApaAuthor(fullName) {
+    const parts = String(fullName || "").trim().split(/\s+/);
+    if (parts.length <= 1) return fullName;
+    const lastName = parts.pop();
+    const initials = parts.map(p => p[0].toUpperCase() + ".").join(" ");
+    return `${lastName}, ${initials}`;
+  }
+
+  function generateAPA(m) {
+    const authors = (m.authors || []).map(formatApaAuthor);
+    let authorStr = "";
+    if (authors.length === 1) {
+      authorStr = authors[0];
+    } else if (authors.length > 1 && authors.length <= 20) {
+      authorStr = authors.slice(0, -1).join(", ") + ", & " + authors[authors.length - 1];
+    } else if (authors.length > 20) {
+      authorStr = authors.slice(0, 19).join(", ") + ", ... " + authors[authors.length - 1];
+    }
+
+    const yearStr = m.year && m.year !== "-" ? `(${m.year}).` : "(n.d.).";
+    const titleStr = m.title ? `${m.title.replace(/\.$/, "")}.` : "";
+    let journalPart = m.journal ? m.journal : "";
+    if (m.volume) {
+      journalPart += `, ${m.volume}`;
+      if (m.issue) journalPart += `(${m.issue})`;
+    }
+    if (m.pages) journalPart += `, ${m.pages}`;
+    if (journalPart) journalPart += ".";
+
+    const doiStr = m.doi ? ` ${m.doi}` : "";
+    return [authorStr, yearStr, titleStr, journalPart].filter(Boolean).join(" ") + doiStr;
+  }
+
+  function generateBibTeX(m) {
+    const firstAuthorLast = (m.authors?.[0] || "anon").split(/\s+/).pop().toLowerCase().replace(/[^a-z0-9]/g, "");
+    const year = m.year && m.year !== "-" ? m.year : "nodate";
+    const firstWord = (m.title || "ref").split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+    const key = `${firstAuthorLast}${year}${firstWord}`;
+    const cleanDoi = (m.doi || "").replace(/^https?:\/\/doi\.org\//i, "");
+
+    const fields = [
+      `  title = {${m.title || ""}}`,
+      m.authors?.length ? `  author = {${m.authors.join(" and ")}}` : "",
+      m.journal ? `  journal = {${m.journal}}` : "",
+      m.year && m.year !== "-" ? `  year = {${m.year}}` : "",
+      m.volume ? `  volume = {${m.volume}}` : "",
+      m.issue ? `  number = {${m.issue}}` : "",
+      m.pages ? `  pages = {${m.pages}}` : "",
+      cleanDoi ? `  doi = {${cleanDoi}}` : ""
+    ].filter(Boolean).join(",\n");
+
+    return `@article{${key},\n${fields}\n}`;
+  }
+
+  async function copyCitation(idx, format, btnEl) {
+    const m = lastResults[idx]?.match;
+    if (!m) return;
+    const text = format === "apa" ? generateAPA(m) : generateBibTeX(m);
+    await copyToClipboard(text, btnEl);
+  }
+
+  async function copyAllValid(format, btnEl) {
+    const validMatches = lastResults.filter(r => r.match).map(r => r.match);
+    if (validMatches.length === 0) return;
+    const text = validMatches
+      .map(m => (format === "apa" ? generateAPA(m) : generateBibTeX(m)))
+      .join(format === "apa" ? "\n\n" : "\n\n");
+    await copyToClipboard(text, btnEl);
+  }
+
+  async function copyToClipboard(text, btnEl) {
+    try {
+      await navigator.clipboard.writeText(text);
+      const original = btnEl.textContent;
+      btnEl.textContent = "Tersalin!";
+      setTimeout(() => { btnEl.textContent = original; }, 1600);
+    } catch (e) {
+      alert("Gagal menyalin otomatis. Silakan salin manual.");
+    }
+  }
+
   function renderResults(results) {
     const section = document.getElementById("resultSection");
     const summaryGrid = document.getElementById("summaryGrid");
+    const bulkActions = document.getElementById("bulkActions");
     const list = document.getElementById("resultsList");
 
     const validCount = results.filter(r => r.status === "VALID").length;
     const warnCount = results.filter(r => r.status === "NOT_FOUND").length;
     const dangerCount = results.filter(r => r.status === "RETRACTED" || r.status === "PREDATORY").length;
+    const hasMatches = results.some(r => r.match);
 
     summaryGrid.innerHTML = `
       <div class="stat-box"><div class="stat-num">${results.length}</div><div class="stat-label">Total Diperiksa</div></div>
@@ -367,20 +453,31 @@
       <div class="stat-box"><div class="stat-num" style="color:#991b1b;">${dangerCount}</div><div class="stat-label">Retracted / Predator</div></div>
     `;
 
+    bulkActions.innerHTML = hasMatches
+      ? `<button class="btn-copy" onclick="copyAllValid('apa', this)">Salin Semua APA 7th</button>
+         <button class="btn-copy" onclick="copyAllValid('bibtex', this)">Salin Semua BibTeX</button>`
+      : "";
+
     list.innerHTML = results.map((item, idx) => {
       let badgeClass = "badge-valid";
       if (item.status === "NOT_FOUND") badgeClass = "badge-warning";
       if (item.status === "RETRACTED" || item.status === "PREDATORY") badgeClass = "badge-danger";
 
       const m = item.match;
+      const previewAuthors = (m?.authors || []).slice(0, 3).join(", ") + ((m?.authors?.length || 0) > 3 ? ", dkk." : "");
+
       const detailHtml = m
         ? `<div class="match-details">
             <strong>${escapeHtml(m.title)}</strong> (${m.year || "-"})
             <div class="match-meta">
-              Penulis: ${escapeHtml((m.authors || []).join(", ") || "-")} &bull;
+              Penulis: ${escapeHtml(previewAuthors || "-")} &bull;
               Jurnal: <em>${escapeHtml(m.journal || "-")}</em> &bull;
               Disitasi: ${m.cited_by}x
               ${m.doi ? `&bull; <a href="${escapeHtml(m.doi)}" target="_blank" rel="noopener">Buka DOI</a>` : ""}
+            </div>
+            <div class="copy-bar">
+              <button class="btn-copy" onclick="copyCitation(${idx}, 'apa', this)">Salin APA 7th</button>
+              <button class="btn-copy" onclick="copyCitation(${idx}, 'bibtex', this)">Salin BibTeX</button>
             </div>
           </div>`
         : `<div class="match-meta">Tidak ditemukan kecocokan di database OpenAlex/Crossref. Pastikan ejaan judul atau nomor DOI sudah benar.</div>`;
