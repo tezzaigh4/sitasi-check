@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SitasiCheck — Login & Verifikasi</title>
+  <title>SitasiCheck</title>
   <style>
     :root {
       --bg: #f8fafc;
@@ -23,7 +23,7 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
 
-    /* OVERLAY LOGIN WAJIB */
+    
     #loginOverlay {
       position: fixed; top: 0; left: 0; right: 0; bottom: 0;
       background: rgba(248, 250, 252, 0.98);
@@ -50,14 +50,16 @@
     .btn-login:hover { background: var(--primary-hover); }
     .btn-login:disabled { opacity: 0.6; cursor: not-allowed; }
     .error-msg { color: var(--red-text); background: var(--red-bg); padding: 10px; border-radius: 6px; margin-top: 12px; font-size: 0.88rem; display: none; text-align: center; }
+    .session-expired-msg { color: var(--amber-text); background: var(--amber-bg); padding: 10px; border-radius: 6px; margin-bottom: 14px; font-size: 0.86rem; display: none; text-align: center; border: 1px solid #fde68a; }
 
-    /* APLIKASI UTAMA (TERSEMBUNYI SEBELUM LOGIN) */
+   
     #mainApp { display: none; }
     header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; color: var(--primary); text-decoration: none; }
     .nav-links { display: flex; align-items: center; gap: 14px; font-size: 0.875rem; flex-wrap: wrap; }
     .nav-links a { color: var(--muted); text-decoration: none; font-weight: 500; }
     .nav-links a:hover { color: var(--primary); }
+    .session-badge { font-size: 0.78rem; color: var(--muted); background: #f1f5f9; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); }
     .btn-logout { background: #fee2e2; color: #991b1b; padding: 6px 12px; font-size: 0.8rem; border-radius: 6px; font-weight: 600; }
     .btn-logout:hover { background: #fecaca; }
 
@@ -107,10 +109,13 @@
 </head>
 <body>
 
-  <!-- 1. LAYAR LOGIN (MUNCUL PERTAMA KALI) -->
+  
   <div id="loginOverlay">
     <div class="login-box">
-      <h2>🔐 Login SitasiCheck</h2>
+      <h2>Login</h2>
+      <div id="sessionExpiredNotice" class="session-expired-msg">
+        Sesi Anda telah berakhir (batas 30 menit). Silakan login kembali.
+      </div>
       <form id="loginForm">
         <div class="form-group">
           <label for="email">Email</label>
@@ -126,7 +131,7 @@
     </div>
   </div>
 
-  <!-- 2. APLIKASI UTAMA (TERSEMBUNYI SEBELUM LOGIN BERHASIL) -->
+ 
   <div id="mainApp">
     <header>
       <a href="#" class="brand">SitasiCheck</a>
@@ -135,7 +140,8 @@
         <a href="#">JurnalFinder</a>
         <a href="#">JurnalCheck</a>
         <a href="#">RisetGap</a>
-        <button type="button" class="btn-logout" onclick="logoutUser()">Keluar</button>
+        <span id="sessionTimer" class="session-badge">Sesi: 30:00</span>
+        <button type="button" class="btn-logout" onclick="logoutUser(false)">Keluar</button>
       </nav>
     </header>
 
@@ -170,269 +176,395 @@
   </div>
 
   <script>
-    const APPS_SCRIPT_URL = 'https://google.com';
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw1mo7x6nI-Jdf0SOn8SXc-wVaVf4-fWicwzHJYvIS_V5Xe-8w_zFcWB_1O82vDv9dikw/exec';
+    const SESSION_DURATION_MS = 30 * 60 * 1000; 
+    let sessionInterval = null;
 
-    // Cek sesi login saat halaman dimuat
-    window.addEventListener('DOMContentLoaded', () => {
+ 
+    function startSessionTimer() {
+      if (sessionInterval) clearInterval(sessionInterval);
+
+      function updateTimer() {
+        const expiry = parseInt(localStorage.getItem('sitasi_expiry') || '0', 10);
+        const remaining = expiry - Date.now();
+
+        if (remaining <= 0) {
+          logoutUser(true); 
+          return;
+        }
+
+        const minutes = Math.floor(remaining / 60000);
+        const seconds = Math.floor((remaining % 60000) / 1000);
+        const timerEl = document.getElementById('sessionTimer');
+        if (timerEl) {
+          timerEl.textContent = `Sesi: ${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+      }
+
+      updateTimer();
+      sessionInterval = setInterval(updateTimer, 1000);
+    }
+
+    function checkSessionOnLoad() {
       const savedToken = localStorage.getItem('sitasi_token');
-      if (savedToken) {
+      const expiry = parseInt(localStorage.getItem('sitasi_expiry') || '0', 10);
+
+      if (savedToken && Date.now() < expiry) {
         document.getElementById('loginOverlay').style.display = 'none';
         document.getElementById('mainApp').style.display = 'block';
+        startSessionTimer();
       } else {
-        document.getElementById('loginOverlay').style.display = 'flex';
-        document.getElementById('mainApp').style.display = 'none';
-}
-});
-function logoutUser() {
-localStorage.removeItem('sitasi_token');
-localStorage.removeItem('sitasi_user');
-document.getElementById('mainApp').style.display = 'none';
-document.getElementById('loginOverlay').style.display = 'flex';
-}
-// Proses Login via POST ke Apps Script
-document.getElementById('loginForm').addEventListener('submit', async function(e) {
-e.preventDefault();
-const email = document.getElementById('email').value;
-const password = document.getElementById('password').value;
-const btn = document.getElementById('btnLogin');
-const errorDiv = document.getElementById('loginError');
-btn.disabled = true;
-btn.textContent = "Memproses...";
-errorDiv.style.display = 'none';
-try {
-const response = await fetch(APPS_SCRIPT_URL, {
-method: 'POST',
-headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-body: JSON.stringify({ action: 'login', email: email, password: password })
-});
-const data = await response.json();
-if (data && data.success) {
-localStorage.setItem('sitasi_token', data.data.token);
-localStorage.setItem('sitasi_user', data.data.email);
-document.getElementById('loginOverlay').style.display = 'none';
-document.getElementById('mainApp').style.display = 'block';
-} else {
-errorDiv.textContent = data ? data.message : "Respon server tidak valid.";
-errorDiv.style.display = 'block';
-}
-} catch (err) {
-errorDiv.textContent = "Gagal terhubung ke server login.";
-errorDiv.style.display = 'block';
-} finally {
-btn.disabled = false;
-btn.textContent = "Masuk";
-}
-});
-// Logic Cek Sitasi
-let lastResults = [];
-const inputEl = document.getElementById("citationInput");
-const counterEl = document.getElementById("lineCounter");
-inputEl.addEventListener("input", () => {
-const lines = parseLines(inputEl.value);
-counterEl.textContent = ${lines.length} / 15 baris referensi;
-});
-function parseLines(text) {
-return text.split(/\r?\n/).map(line => line.trim()).filter(line => line.length > 5).slice(0, 15);
-}
-function loadSample() {
-inputEl.value = [
-"LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436-444. 10.1038/nature14539",
-"10.1038/s41586-021-03819-2",
-"Smith, J. R., & Doe, A. B. (2025). Quantum Hyper-Blockchain Neural Optimization in Underwater Agriculture. Journal of Imaginary Science, 99(4), 112-130."
-].join("\n");
-inputEl.dispatchEvent(new Event("input"));
-}
-function clearAll() {
-inputEl.value = "";
-inputEl.dispatchEvent(new Event("input"));
-document.getElementById("resultSection").style.display = "none";
-lastResults = [];
-}
-async function runCheck() {
-const citations = parseLines(inputEl.value);
-if (citations.length === 0) {
-alert("Silakan masukkan minimal 1 baris referensi terlebih dahulu.");
-return;
-}
-const btn = document.getElementById("checkBtn");
-btn.disabled = true;
-btn.textContent = "Memverifikasi...";
-lastResults = [];
-try {
-const promises = citations.map(cit => checkSingleCitation(cit));
-lastResults = await Promise.all(promises);
-renderResults(lastResults);
-document.getElementById("resultSection").style.display = "block";
-} catch (err) {
-alert("Terjadi kesalahan koneksi: " + err.message);
-} finally {
-btn.disabled = false;
-btn.textContent = "Periksa Sitasi";
-}
-}
-async function checkSingleCitation(citation) {
-const doiMatch = citation.match(/10.\d{4,9}/[-._;()/:A-Z0-9]+/i);
-if (!doiMatch) {
-return { input: citation, status: "NOT_FOUND", badge: "Tidak Ditemukan", match: null };
-}
-const doi = doiMatch[0].replace(/[.,;]+$/, "");
-try {
-const response = await fetch(https://crossref.org{encodeURIComponent(doi)});
-if (!response.ok) {
-return { input: citation, status: "NOT_FOUND", badge: "Tidak Ditemukan", match: null };
-}
-const data = await response.json();
-if (data.status === "ok" && data.message) {
-const msg = data.message;
-const authors = (msg.author || []).map(a => [a.given, a.family].filter(Boolean).join(" ") || a.name || "Unknown");
-const year = msg["published-print"]?.["date-parts"]?.[0]?.[0] || msg["published-online"]?.["date-parts"]?.[0]?.[0] || msg["created"]?.["date-parts"]?.[0]?.[0] || "-";
-const isRetracted = (msg["update-to"] || []).some(u => u.type === "retraction");
-return {
-input: citation,
-status: isRetracted ? "RETRACTED" : "VALID",
-badge: isRetracted ? "Retracted (Ditarik)" : "Terverifikasi",
-match: {
-title: msg.title ? msg.title[0] : "Unknown Title",
-authors: authors,
-year: String(year),
-journal: msg["container-title"] ? msg["container-title"][0] : "",
-volume: msg.volume || "",
-issue: msg.issue || "",
-pages: msg.page || "",
-doi: doi,
-cited_by: msg["is-referenced-by-count"] || 0,
-article_url: msg.URL || https://doi.org{doi}
-}
-};
-}
-return { input: citation, status: "NOT_FOUND", badge: "Tidak Ditemukan", match: null };
-} catch (e) {
-return { input: citation, status: "ERROR", badge: "Error Koneksi", match: null };
-}
-}
-function formatApaAuthor(fullName) {
-const parts = String(fullName || "").trim().split(/\s+/);
-if (parts.length <= 1) return fullName;
-const lastName = parts.pop();
-const initials = parts.map(p => p[0].toUpperCase() + ".").join(" ");
-return ${lastName}, ${initials};
-}
-function formatVancouverAuthor(fullName) {
-const parts = String(fullName || "").trim().split(/\s+/);
-if (parts.length <= 1) return fullName;
-const lastName = parts.pop();
-const initials = parts.map(p => p[0].toUpperCase()).join("");
-return ${lastName} ${initials};
-}
-function generateAPA(m) {
-const authors = (m.authors || []).map(formatApaAuthor);
-let authorStr = "";
-if (authors.length === 1) authorStr = authors[0];
-else if (authors.length > 1 && authors.length <= 20) authorStr = authors.slice(0, -1).join(", ") + ", & " + authors[authors.length - 1];
-else if (authors.length > 20) authorStr = authors.slice(0, 19).join(", ") + ", ... " + authors[authors.length - 1];
-const yearStr = m.year && m.year !== "-" ? (${m.year}). : "(n.d.).";
-const titleStr = m.title ? ${m.title.replace(/\.$/, "")}. : "";
-let journalPart = m.journal ? m.journal : "";
-if (m.volume) { journalPart += , ${m.volume}; if (m.issue) journalPart += (${m.issue}); }
-if (m.pages) journalPart += , ${m.pages};
-if (journalPart) journalPart += ".";
-const cleanDoi = (m.doi || "").replace(/^https?://doi.org//i, "");
-const doiStr = cleanDoi ?  https://doi.org{cleanDoi} : "";
-return [authorStr, yearStr, titleStr, journalPart].filter(Boolean).join(" ") + doiStr;
-}
-function generateVancouver(m) {
-const allAuthors = (m.authors || []).map(formatVancouverAuthor);
-let authorStr = "";
-if (allAuthors.length > 6) authorStr = allAuthors.slice(0, 6).join(", ") + ", et al.";
-else if (allAuthors.length > 0) authorStr = allAuthors.join(", ") + ".";
-const titleStr = m.title ? ${m.title.replace(/\.$/, "")}. : "";
-const journalStr = m.journal ? ${m.journal.replace(/\.$/, "")}. : "";
-const yearStr = m.year && m.year !== "-" ? ${m.year} : "";
-let volIssuePages = "";
-if (m.volume) { volIssuePages += ;${m.volume}; if (m.issue) volIssuePages += (${m.issue}); }
-if (m.pages) { volIssuePages += :${m.pages}; }
-const pubDetail = [yearStr + volIssuePages].filter(Boolean).join("");
-const pubStr = pubDetail ? ${pubDetail}. : "";
-const cleanDoi = (m.doi || "").replace(/^https?://doi.org//i, "");
-const doiStr = cleanDoi ? doi:${cleanDoi} : "";
-return [authorStr, titleStr, journalStr, pubStr, doiStr].filter(Boolean).join(" ");
-}
-function generateBibTeX(m) {
-const firstAuthorLast = (m.authors?.[0] || "anon").split(/\s+/).pop().toLowerCase().replace(/[^a-z0-9]/g, "");
-const year = m.year && m.year !== "-" ? m.year : "nodate";
-const firstWord = (m.title || "ref").split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9]/g, "");
-const key = ${firstAuthorLast}${year}${firstWord};
-const cleanDoi = (m.doi || "").replace(/^https?://doi.org//i, "");
-const fields = [
-  title = {${m.title || ""}},
-m.authors?.length ?   author = {${m.authors.join(" and ")}} : "",
-m.journal ?   journal = {${m.journal}} : "",
-m.year && m.year !== "-" ?   year = {${m.year}} : "",
-m.volume ?   volume = {${m.volume}} : "",
-m.issue ?   number = {${m.issue}} : "",
-m.pages ?   pages = {${m.pages}} : "",
-cleanDoi ?   doi = {${cleanDoi}} : ""
-].filter(Boolean).join(",\n");
-return @article{${key},\n${fields}\n};
-}
-async function copyCitation(idx, format, btnEl) {
-const m = lastResults[idx]?.match;
-if (!m) return;
-let text = "";
-if (format === "apa") text = generateAPA(m);
-else if (format === "vancouver") text = generateVancouver(m);
-else text = generateBibTeX(m);
-await copyToClipboard(text, btnEl);
-}
-async function copyAllValid(format, btnEl) {
-const validMatches = lastResults.filter(r => r.match).map(r => r.match);
-if (validMatches.length === 0) return;
-let text = "";
-if (format === "apa") text = validMatches.map(m => generateAPA(m)).join("\n\n");
-else if (format === "vancouver") text = validMatches.map((m, i) => ${i + 1}. ${generateVancouver(m)}).join("\n");
-else text = validMatches.map(m => generateBibTeX(m)).join("\n\n");
-await copyToClipboard(text, btnEl);
-}
-async function copyToClipboard(text, btnEl) {
-try {
-await navigator.clipboard.writeText(text);
-const original = btnEl.textContent;
-btnEl.textContent = "Tersalin!";
-setTimeout(() => { btnEl.textContent = original; }, 1600);
-} catch (e) {
-alert("Gagal menyalin otomatis.");
-}
-}
-function escapeHtml(str) {
-const div = document.createElement('div');
-div.textContent = str || "";
-return div.innerHTML;
-}
-function renderResults(results) {
-const summaryGrid = document.getElementById("summaryGrid");
-const bulkActions = document.getElementById("bulkActions");
-const list = document.getElementById("resultsList");
-const validCount = results.filter(r => r.status === "VALID").length;
-const warnCount = results.filter(r => r.status === "NOT_FOUND" || r.status === "ERROR").length;
-const dangerCount = results.filter(r => r.status === "RETRACTED" || r.status === "PREDATORY").length;
-const hasMatches = results.some(r => r.match);
-summaryGrid.innerHTML = <div class="stat-box"><div class="stat-num">${results.length}</div><div class="stat-label">Total Diperiksa</div></div> <div class="stat-box"><div class="stat-num" style="color:#166534;">${validCount}</div><div class="stat-label">Terverifikasi</div></div> <div class="stat-box"><div class="stat-num" style="color:#92400e;">${warnCount}</div><div class="stat-label">Tidak Ditemukan</div></div> <div class="stat-box"><div class="stat-num" style="color:#991b1b;">${dangerCount}</div><div class="stat-label">Retracted / Predator</div></div>;
-bulkActions.innerHTML = hasMatches
-? <button class="btn-copy" onclick="copyAllValid('apa', this)">Salin Semua APA 7th</button> <button class="btn-copy" onclick="copyAllValid('vancouver', this)">Salin Semua Vancouver</button> <button class="btn-copy" onclick="copyAllValid('bibtex', this)">Salin Semua BibTeX</button>
-: "";
-list.innerHTML = results.map((item, idx) => {
-let badgeClass = "badge-valid";
-if (item.status === "NOT_FOUND" || item.status === "ERROR") badgeClass = "badge-warning";
-if (item.status === "RETRACTED" || item.status === "PREDATORY") badgeClass = "badge-danger";
-const m = item.match;
-const authorList = m?.authors || [];
-const previewAuthors = authorList.slice(0, 3).join(", ") + (authorList.length > 3 ? ", dkk." : "");
-const targetJurnalUrl = m?.article_url || (m?.doi ? https://doi.org{m.doi} : "");
-const scholarUrl = m?.title ? https://google.com{encodeURIComponent(m.title)} : "";
-const detailHtml = m
-? <div class="match-details"> <strong>${escapeHtml(m.title)}</strong> (${escapeHtml(m.year)}) <div class="match-meta"> Penulis: ${escapeHtml(previewAuthors || "-")} &bull; Jurnal: <em>${escapeHtml(m.journal || "-")}</em> &bull; Disitasi: ${m.cited_by}x ${targetJurnalUrl ?  • Buka Jurnal: ""} ${scholarUrl ? • Google Scholar : ""} </div> <div class="copy-bar"> <button class="btn-copy" onclick="copyCitation(${idx}, 'apa', this)">Salin APA</button> <button class="btn-copy" onclick="copyCitation(${idx}, 'vancouver', this)">Salin Vancouver</button> <button class="btn-copy" onclick="copyCitation(${idx}, 'bibtex', this)">Salin BibTeX</button> </div> </div>
-: <div class="match-details">Referensi tidak ditemukan di database Crossref atau DOI tidak valid.</div>;
-return <div class="result-item"> <div class="result-header"> <span class="badge ${badgeClass}">${escapeHtml(item.badge)}</span> </div> <div class="raw-quote">${escapeHtml(item.input)}</div> ${detailHtml} </div>;
-}).join("");
-}
+        
+        const wasLoggedIn = Boolean(savedToken);
+        logoutUser(wasLoggedIn);
+      }
+    }
+
+    function logoutUser(isExpired = false) {
+      if (sessionInterval) clearInterval(sessionInterval);
+      localStorage.removeItem('sitasi_token');
+      localStorage.removeItem('sitasi_user');
+      localStorage.removeItem('sitasi_expiry');
+
+      document.getElementById('mainApp').style.display = 'none';
+      document.getElementById('loginOverlay').style.display = 'flex';
+
+      const expiredNotice = document.getElementById('sessionExpiredNotice');
+      if (expiredNotice) {
+        expiredNotice.style.display = isExpired ? 'block' : 'none';
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', checkSessionOnLoad);
+
+   
+    document.getElementById('loginForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const btn = document.getElementById('btnLogin');
+      const errorDiv = document.getElementById('loginError');
+      const expiredNotice = document.getElementById('sessionExpiredNotice');
+
+      btn.disabled = true;
+      btn.textContent = "Memproses...";
+      errorDiv.style.display = 'none';
+      if (expiredNotice) expiredNotice.style.display = 'none';
+
+      try {
+        const response = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'login', email: email, password: password })
+        });
+        
+        const data = await response.json();
+        
+        if (data && data.success) {
+          const expiryTime = Date.now() + SESSION_DURATION_MS;
+          localStorage.setItem('sitasi_token', data.data.token);
+          localStorage.setItem('sitasi_user', data.data.email);
+          localStorage.setItem('sitasi_expiry', String(expiryTime));
+          
+          document.getElementById('loginOverlay').style.display = 'none';
+          document.getElementById('mainApp').style.display = 'block';
+          startSessionTimer();
+        } else {
+          errorDiv.textContent = data ? data.message : "Respon server tidak valid.";
+          errorDiv.style.display = 'block';
+        }
+      } catch (err) {
+        errorDiv.textContent = "Gagal terhubung ke server login.";
+        errorDiv.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Masuk";
+      }
+    });
+
+ 
+    let lastResults = [];
+    const inputEl = document.getElementById("citationInput");
+    const counterEl = document.getElementById("lineCounter");
+
+    inputEl.addEventListener("input", () => {
+      const lines = parseLines(inputEl.value);
+      counterEl.textContent = `${lines.length} / 15 baris referensi`;
+    });
+
+    function parseLines(text) {
+      return text.split(/\r?\n/).map(line => line.trim()).filter(line => line.length > 5).slice(0, 15);
+    }
+
+    function loadSample() {
+      inputEl.value = [
+        "LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436-444. 10.1038/nature14539",
+        "10.1038/s41586-021-03819-2",
+        "Smith, J. R., & Doe, A. B. (2025). Quantum Hyper-Blockchain Neural Optimization in Underwater Agriculture. Journal of Imaginary Science, 99(4), 112-130."
+      ].join("\n");
+      inputEl.dispatchEvent(new Event("input"));
+    }
+
+    function clearAll() {
+      inputEl.value = "";
+      inputEl.dispatchEvent(new Event("input"));
+      document.getElementById("resultSection").style.display = "none";
+      lastResults = [];
+    }
+
+    async function runCheck() {
+      
+      const expiry = parseInt(localStorage.getItem('sitasi_expiry') || '0', 10);
+      if (Date.now() >= expiry) {
+        logoutUser(true);
+        return;
+      }
+
+      const citations = parseLines(inputEl.value);
+      if (citations.length === 0) {
+        alert("Silakan masukkan minimal 1 baris referensi terlebih dahulu.");
+        return;
+      }
+
+      const btn = document.getElementById("checkBtn");
+      btn.disabled = true;
+      btn.textContent = "Memverifikasi...";
+      lastResults = [];
+
+      try {
+        const promises = citations.map(cit => checkSingleCitation(cit));
+        lastResults = await Promise.all(promises);
+        renderResults(lastResults);
+        document.getElementById("resultSection").style.display = "block";
+      } catch (err) {
+        alert("Terjadi kesalahan koneksi: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Periksa Sitasi";
+      }
+    }
+
+    async function checkSingleCitation(citation) {
+      const doiMatch = citation.match(/10\.\d{4,9}\/[-._;()\/:A-Z0-9]+/i);
+      if (!doiMatch) {
+        return { input: citation, status: "NOT_FOUND", badge: "Tidak Ditemukan", match: null };
+      }
+
+      const doi = doiMatch[0].replace(/[.,;]+$/, "");
+      try {
+        const response = await fetch(`https://api.crossref.org/works/${encodeURIComponent(doi)}`);
+        if (!response.ok) {
+          return { input: citation, status: "NOT_FOUND", badge: "Tidak Ditemukan", match: null };
+        }
+
+        const data = await response.json();
+        if (data.status === "ok" && data.message) {
+          const msg = data.message;
+          const authors = (msg.author || []).map(a => [a.given, a.family].filter(Boolean).join(" ") || a.name || "Unknown");
+          const year = msg["published-print"]?.["date-parts"]?.[0]?.[0] || msg["published-online"]?.["date-parts"]?.[0]?.[0] || msg["created"]?.["date-parts"]?.[0]?.[0] || "-";
+          const isRetracted = (msg["update-to"] || []).some(u => u.type === "retraction");
+
+          return {
+            input: citation,
+            status: isRetracted ? "RETRACTED" : "VALID",
+            badge: isRetracted ? "Retracted (Ditarik)" : "Terverifikasi",
+            match: {
+              title: msg.title ? msg.title[0] : "Unknown Title",
+              authors: authors,
+              year: String(year),
+              journal: msg["container-title"] ? msg["container-title"][0] : "",
+              volume: msg.volume || "",
+              issue: msg.issue || "",
+              pages: msg.page || "",
+              doi: doi,
+              cited_by: msg["is-referenced-by-count"] || 0,
+              article_url: msg.URL || `https://doi.org/${doi}`
+            }
+          };
+        }
+        return { input: citation, status: "NOT_FOUND", badge: "Tidak Ditemukan", match: null };
+      } catch (e) {
+        return { input: citation, status: "ERROR", badge: "Error Koneksi", match: null };
+      }
+    }
+
+    function formatApaAuthor(fullName) {
+      const parts = String(fullName || "").trim().split(/\s+/);
+      if (parts.length <= 1) return fullName;
+      const lastName = parts.pop();
+      const initials = parts.map(p => p[0].toUpperCase() + ".").join(" ");
+      return `${lastName}, ${initials}`;
+    }
+
+    function formatVancouverAuthor(fullName) {
+      const parts = String(fullName || "").trim().split(/\s+/);
+      if (parts.length <= 1) return fullName;
+      const lastName = parts.pop();
+      const initials = parts.map(p => p[0].toUpperCase()).join("");
+      return `${lastName} ${initials}`;
+    }
+
+    function generateAPA(m) {
+      const authors = (m.authors || []).map(formatApaAuthor);
+      let authorStr = "";
+      if (authors.length === 1) authorStr = authors[0];
+      else if (authors.length > 1 && authors.length <= 20) authorStr = authors.slice(0, -1).join(", ") + ", & " + authors[authors.length - 1];
+      else if (authors.length > 20) authorStr = authors.slice(0, 19).join(", ") + ", ... " + authors[authors.length - 1];
+
+      const yearStr = m.year && m.year !== "-" ? `(${m.year}).` : "(n.d.).";
+      const titleStr = m.title ? `${m.title.replace(/\.$/, "")}.` : "";
+      let journalPart = m.journal ? m.journal : "";
+      if (m.volume) { journalPart += `, ${m.volume}`; if (m.issue) journalPart += `(${m.issue})`; }
+      if (m.pages) journalPart += `, ${m.pages}`;
+      if (journalPart) journalPart += ".";
+
+      const cleanDoi = (m.doi || "").replace(/^https?:\/\/doi\.org\//i, "");
+      const doiStr = cleanDoi ? ` https://doi.org/${cleanDoi}` : "";
+      return [authorStr, yearStr, titleStr, journalPart].filter(Boolean).join(" ") + doiStr;
+    }
+
+    function generateVancouver(m) {
+      const allAuthors = (m.authors || []).map(formatVancouverAuthor);
+      let authorStr = "";
+      if (allAuthors.length > 6) authorStr = allAuthors.slice(0, 6).join(", ") + ", et al.";
+      else if (allAuthors.length > 0) authorStr = allAuthors.join(", ") + ".";
+
+      const titleStr = m.title ? `${m.title.replace(/\.$/, "")}.` : "";
+      const journalStr = m.journal ? `${m.journal.replace(/\.$/, "")}.` : "";
+      const yearStr = m.year && m.year !== "-" ? `${m.year}` : "";
+
+      let volIssuePages = "";
+      if (m.volume) { volIssuePages += `;${m.volume}`; if (m.issue) volIssuePages += `(${m.issue})`; }
+      if (m.pages) { volIssuePages += `:${m.pages}`; }
+      const pubDetail = [yearStr + volIssuePages].filter(Boolean).join("");
+      const pubStr = pubDetail ? `${pubDetail}.` : "";
+
+      const cleanDoi = (m.doi || "").replace(/^https?:\/\/doi\.org\//i, "");
+      const doiStr = cleanDoi ? `doi:${cleanDoi}` : "";
+      return [authorStr, titleStr, journalStr, pubStr, doiStr].filter(Boolean).join(" ");
+    }
+
+    function generateBibTeX(m) {
+      const firstAuthorLast = (m.authors?.[0] || "anon").split(/\s+/).pop().toLowerCase().replace(/[^a-z0-9]/g, "");
+      const year = m.year && m.year !== "-" ? m.year : "nodate";
+      const firstWord = (m.title || "ref").split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+      const key = `${firstAuthorLast}${year}${firstWord}`;
+      const cleanDoi = (m.doi || "").replace(/^https?:\/\/doi\.org\//i, "");
+
+      const fields = [
+        `  title = {${m.title || ""}}`,
+        m.authors?.length ? `  author = {${m.authors.join(" and ")}}` : "",
+        m.journal ? `  journal = {${m.journal}}` : "",
+        m.year && m.year !== "-" ? `  year = {${m.year}}` : "",
+        m.volume ? `  volume = {${m.volume}}` : "",
+        m.issue ? `  number = {${m.issue}}` : "",
+        m.pages ? `  pages = {${m.pages}}` : "",
+        cleanDoi ? `  doi = {${cleanDoi}}` : ""
+      ].filter(Boolean).join(",\n");
+
+      return `@article{${key},\n${fields}\n}`;
+    }
+
+    async function copyCitation(idx, format, btnEl) {
+      const m = lastResults[idx]?.match;
+      if (!m) return;
+      let text = "";
+      if (format === "apa") text = generateAPA(m);
+      else if (format === "vancouver") text = generateVancouver(m);
+      else text = generateBibTeX(m);
+      await copyToClipboard(text, btnEl);
+    }
+
+    async function copyAllValid(format, btnEl) {
+      const validMatches = lastResults.filter(r => r.match).map(r => r.match);
+      if (validMatches.length === 0) return;
+      let text = "";
+      if (format === "apa") text = validMatches.map(m => generateAPA(m)).join("\n\n");
+      else if (format === "vancouver") text = validMatches.map((m, i) => `${i + 1}. ${generateVancouver(m)}`).join("\n");
+      else text = validMatches.map(m => generateBibTeX(m)).join("\n\n");
+      await copyToClipboard(text, btnEl);
+    }
+
+    async function copyToClipboard(text, btnEl) {
+      try {
+        await navigator.clipboard.writeText(text);
+        const original = btnEl.textContent;
+        btnEl.textContent = "Tersalin!";
+        setTimeout(() => { btnEl.textContent = original; }, 1600);
+      } catch (e) {
+        alert("Gagal menyalin otomatis.");
+      }
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str || "";
+      return div.innerHTML;
+    }
+
+    function renderResults(results) {
+      const summaryGrid = document.getElementById("summaryGrid");
+      const bulkActions = document.getElementById("bulkActions");
+      const list = document.getElementById("resultsList");
+
+      const validCount = results.filter(r => r.status === "VALID").length;
+      const warnCount = results.filter(r => r.status === "NOT_FOUND" || r.status === "ERROR").length;
+      const dangerCount = results.filter(r => r.status === "RETRACTED" || r.status === "PREDATORY").length;
+      const hasMatches = results.some(r => r.match);
+
+      summaryGrid.innerHTML = `
+        <div class="stat-box"><div class="stat-num">${results.length}</div><div class="stat-label">Total Diperiksa</div></div>
+        <div class="stat-box"><div class="stat-num" style="color:#166534;">${validCount}</div><div class="stat-label">Terverifikasi</div></div>
+        <div class="stat-box"><div class="stat-num" style="color:#92400e;">${warnCount}</div><div class="stat-label">Tidak Ditemukan</div></div>
+        <div class="stat-box"><div class="stat-num" style="color:#991b1b;">${dangerCount}</div><div class="stat-label">Retracted / Predator</div></div>
+      `;
+
+      bulkActions.innerHTML = hasMatches
+        ? `<button class="btn-copy" onclick="copyAllValid('apa', this)">Salin Semua APA 7th</button>
+           <button class="btn-copy" onclick="copyAllValid('vancouver', this)">Salin Semua Vancouver</button>
+           <button class="btn-copy" onclick="copyAllValid('bibtex', this)">Salin Semua BibTeX</button>`
+        : "";
+
+      list.innerHTML = results.map((item, idx) => {
+        let badgeClass = "badge-valid";
+        if (item.status === "NOT_FOUND" || item.status === "ERROR") badgeClass = "badge-warning";
+        if (item.status === "RETRACTED" || item.status === "PREDATORY") badgeClass = "badge-danger";
+
+        const m = item.match;
+        const authorList = m?.authors || [];
+        const previewAuthors = authorList.slice(0, 3).join(", ") + (authorList.length > 3 ? ", dkk." : "");
+        const targetJurnalUrl = m?.article_url || (m?.doi ? `https://doi.org/${m.doi}` : "");
+        const scholarUrl = m?.title ? `https://scholar.google.com/scholar?q=${encodeURIComponent(m.title)}` : "";
+
+        const detailHtml = m
+          ? `<div class="match-details">
+              <strong>${escapeHtml(m.title)}</strong> (${escapeHtml(m.year)})
+              <div class="match-meta">
+                Penulis: ${escapeHtml(previewAuthors || "-")} &bull;
+                Jurnal: <em>${escapeHtml(m.journal || "-")}</em> &bull;
+                Disitasi: ${m.cited_by}x
+                ${targetJurnalUrl ? ` &bull; <a href="${escapeHtml(targetJurnalUrl)}" target="_blank" rel="noopener">Buka Jurnal</a>` : ""}
+                ${scholarUrl ? ` &bull; <a href="${escapeHtml(scholarUrl)}" target="_blank" rel="noopener">Google Scholar</a>` : ""}
+              </div>
+              <div class="copy-bar">
+                <button class="btn-copy" onclick="copyCitation(${idx}, 'apa', this)">Salin APA</button>
+                <button class="btn-copy" onclick="copyCitation(${idx}, 'vancouver', this)">Salin Vancouver</button>
+                <button class="btn-copy" onclick="copyCitation(${idx}, 'bibtex', this)">Salin BibTeX</button>
+              </div>
+            </div>`
+          : `<div class="match-details">Referensi tidak ditemukan di database Crossref atau DOI tidak valid.</div>`;
+
+        return `
+          <div class="result-item">
+            <div class="result-header">
+              <span class="badge ${badgeClass}">${escapeHtml(item.badge)}</span>
+            </div>
+            <div class="raw-quote">${escapeHtml(item.input)}</div>
+            ${detailHtml}
+          </div>
+        `;
+      }).join("");
+    }
   </script>
+</body>
+</html>
