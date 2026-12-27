@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel — SitasiCheck</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --green-bg: #dcfce7;
+      --green-text: #166534;
+      --amber-bg: #fef3c7;
+      --amber-text: #92400e;
+      --red-bg: #fee2e2;
+      --red-text: #991b1b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+
+    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .brand { font-weight: 700; font-size: 1.15rem; color: var(--primary); text-decoration: none; display: flex; align-items: center; gap: 8px; }
+    .badge-admin { background: #eff6ff; color: var(--primary); font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; border: 1px solid #bfdbfe; }
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
+    .btn { cursor: pointer; border: none; border-radius: 8px; padding: 8px 14px; font-size: 0.86rem; font-weight: 600; transition: 0.2s; text-decoration: none; display: inline-block; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-secondary { background: #f1f5f9; color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: #e2e8f0; }
+    .btn-danger { background: var(--red-bg); color: var(--red-text); }
+    .btn-danger:hover { background: #fecaca; }
+
+    .container { max-width: 1080px; margin: 28px auto; padding: 0 18px; }
+    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+    .page-header h1 { font-size: 1.45rem; }
+    .search-box { padding: 9px 14px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem; width: 260px; max-width: 100%; outline: none; }
+    .search-box:focus { border-color: var(--primary); }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(15,23,42,0.04); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem; }
+    th, td { padding: 13px 16px; border-bottom: 1px solid var(--border); }
+    th { background: #f8fafc; color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f8fafc; }
+
+    .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+    .pill-active { background: var(--green-bg); color: var(--green-text); }
+    .pill-pending { background: var(--amber-bg); color: var(--amber-text); }
+    .pill-suspended { background: var(--red-bg); color: var(--red-text); }
+    .pill-admin { background: #e0e7ff; color: #3730a3; }
+    .pill-user { background: #f1f5f9; color: #475569; }
+
+    .alert { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-size: 0.9rem; display: none; }
+    .alert-error { background: var(--red-bg); color: var(--red-text); border: 1px solid #fecaca; }
+    .alert-success { background: var(--green-bg); color: var(--green-text); border: 1px solid #bbf7d0; }
+
+    /* Modal Edit User */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); display: none; justify-content: center; align-items: center; z-index: 1000; padding: 16px; }
+    .modal { background: var(--surface); border-radius: 14px; width: 100%; max-width: 430px; padding: 26px; box-shadow: 0 20px 40px rgba(0,0,0,0.15); border: 1px solid var(--border); }
+    .modal h2 { font-size: 1.2rem; margin-bottom: 4px; }
+    .modal-sub { font-size: 0.85rem; color: var(--muted); margin-bottom: 18px; word-break: break-all; }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    .form-group input, .form-group select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: #fff; }
+    .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--primary); }
+    .hint { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <a href="index.html" class="brand">SitasiCheck <span class="badge-admin">Admin Panel</span></a>
+    <div class="nav-actions">
+      <a href="index.html" class="btn btn-secondary">← Ke Aplikasi Utama</a>
+      <button type="button" class="btn btn-danger" onclick="logoutAdmin()">Keluar</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="globalAlert" class="alert"></div>
+
+    <div class="page-header">
+      <div>
+        <h1>Manajemen Pengguna & Kuota</h1>
+        <p style="color: var(--muted); font-size: 0.88rem;">Ubah kuota cek harian, status akun, role, dan reset password pengguna.</p>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <input type="text" id="searchInput" class="search-box" placeholder="Cari email pengguna..." oninput="filterUsers()" />
+        <button type="button" class="btn btn-secondary" onclick="loadUsers()">Muat Ulang</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Kuota / Hari</th>
+              <th>Status</th>
+              <th>Terdaftar</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="usersTableBody">
+            <tr><td colspan="6" style="text-align:center; color: var(--muted); padding: 28px;">Memuat data pengguna...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal Edit User -->
+  <div id="editModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>Edit Pengguna</h2>
+      <div id="modalUserEmail" class="modal-sub">user@email.com</div>
+      <form id="editUserForm">
+        <input type="hidden" id="editEmail" />
+        
+        <div class="form-group">
+          <label for="editLimit">Kuota Cek Harian</label>
+          <input type="number" id="editLimit" min="0" max="10000" required />
+        </div>
+
+        <div class="form-group">
+          <label for="editRole">Role Akun</label>
+          <select id="editRole">
+            <option value="user">user</option>
+            <option value="admin">admin</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="editStatus">Status Akun</label>
+          <select id="editStatus">
+            <option value="active">active (Aktif)</option>
+            <option value="pending">pending (Belum Verifikasi)</option>
+            <option value="suspended">suspended (Dinonaktifkan)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="editPassword">Reset Password Baru (Opsional)</label>
+          <input type="password" id="editPassword" placeholder="Kosongkan jika tidak ingin diubah" minlength="6" />
+          <div class="hint">Isi minimal 6 karakter hanya jika ingin mengganti password user ini.</div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal()">Batal</button>
+          <button type="submit" id="btnSaveUser" class="btn btn-primary">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE_URL = ["https:/", "sitasi-api.wahyudisofyan899.workers.dev"].join("/");
+    let allUsers = [];
+
+    function getAuthToken() {
+      const token = localStorage.getItem("sitasi_token");
+      const expiry = Number(localStorage.getItem("sitasi_expiry") || 0);
+      if (!token || !expiry || Date.now() >= expiry) return null;
+      return token;
+    }
+
+    function showAlert(msg, isSuccess = true) {
+      const el = document.getElementById("globalAlert");
+      el.className = "alert " + (isSuccess ? "alert-success" : "alert-error");
+      el.textContent = msg;
+      el.style.display = "block";
+      if (isSuccess) {
+        setTimeout(() => { el.style.display = "none"; }, 4000);
+      }
+    }
+
+    function logoutAdmin() {
+      localStorage.removeItem("sitasi_token");
+      localStorage.removeItem("sitasi_user");
+      localStorage.removeItem("sitasi_expiry");
+      window.location.href = "index.html";
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      if (!getAuthToken()) {
+        alert("Sesi Anda habis atau Anda belum login. Silakan login menggunakan akun Admin terlebih dahulu.");
+        window.location.href = "index.html";
+        return;
+      }
+      loadUsers();
+    });
+
+    async function loadUsers() {
+      const token = getAuthToken();
+      if (!token) return logoutAdmin();
+
+      const tbody = document.getElementById("usersTableBody");
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: var(--muted); padding: 28px;">Memuat data pengguna...</td></tr>';
+
+      try {
+        const res = await fetch(API_BASE_URL + "/api/admin/users", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+          },
+          body: JSON.stringify({ action: "getUsers" })
+        });
+
+        if (res.status === 401 || res.status === 403) {
+          showAlert("Akses ditolak. Pastikan akun yang Anda gunakan memiliki role 'admin'.", false);
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: #991b1b; padding: 28px;">Akses khusus Admin.</td></tr>';
+          return;
+        }
+
+        const data = await res.json();
+        if (data && data.success && Array.isArray(data.users)) {
+          allUsers = data.users;
+          renderUsersTable(allUsers);
+        } else {
+          showAlert((data && data.message) || "Gagal memuat daftar pengguna.", false);
+        }
+      } catch (err) {
+        showAlert("Gagal terhubung ke server: " + err.message, false);
+      }
+    }
+
+    function filterUsers() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      if (!q) return renderUsersTable(allUsers);
+      const filtered = allUsers.filter(u => u.email.toLowerCase().includes(q));
+      renderUsersTable(filtered);
+    }
+
+    function renderUsersTable(users) {
+      const tbody = document.getElementById("usersTableBody");
+      if (users.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: var(--muted); padding: 24px;">Tidak ada pengguna ditemukan.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = users.map(u => {
+        const roleClass = u.role === "admin" ? "pill-admin" : "pill-user";
+        let statusClass = "pill-active";
+        if (u.status === "pending") statusClass = "pill-pending";
+        else if (u.status !== "active") statusClass = "pill-suspended";
+
+        const dateStr = u.createdAt && u.createdAt !== "-"
+          ? new Date(u.createdAt).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })
+          : "-";
+
+        return `
+          <tr>
+            <td><strong>${escapeHtml(u.email)}</strong></td>
+            <td><span class="pill ${roleClass}">${escapeHtml(u.role)}</span></td>
+            <td><strong>${Number(u.limit)}x</strong> / hari</td>
+            <td><span class="pill ${statusClass}">${escapeHtml(u.status)}</span></td>
+            <td style="color: var(--muted); font-size: 0.83rem;">${escapeHtml(dateStr)}</td>
+            <td>
+              <button type="button" class="btn btn-primary" style="padding: 6px 12px; font-size: 0.8rem;"
+                onclick='openEditModal(${JSON.stringify(u).replace(/'/g, "&#39;")})'>
+                Edit
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function openEditModal(user) {
+      document.getElementById("editEmail").value = user.email;
+      document.getElementById("modalUserEmail").textContent = user.email;
+      document.getElementById("editLimit").value = user.limit;
+      document.getElementById("editRole").value = user.role || "user";
+      document.getElementById("editStatus").value = user.status || "active";
+      document.getElementById("editPassword").value = "";
+      document.getElementById("editModal").style.display = "flex";
+    }
+
+    function closeModal() {
+      document.getElementById("editModal").style.display = "none";
+    }
+
+    document.getElementById("editUserForm").addEventListener("submit", async function(e) {
+      e.preventDefault();
+      const token = getAuthToken();
+      if (!token) return logoutAdmin();
+
+      const btn = document.getElementById("btnSaveUser");
+      const payload = {
+        action: "updateUser",
+        email: document.getElementById("editEmail").value,
+        limit: Number(document.getElementById("editLimit").value),
+        role: document.getElementById("editRole").value,
+        status: document.getElementById("editStatus").value,
+        newPassword: document.getElementById("editPassword").value.trim()
+      };
+
+      btn.disabled = true;
+      btn.textContent = "Menyimpan...";
+
+      try {
+        const res = await fetch(API_BASE_URL + "/api/admin/users", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+          },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (data && data.success) {
+          closeModal();
+          showAlert(data.message || "Data pengguna berhasil diperbarui.", true);
+          loadUsers();
+        } else {
+          alert((data && data.message) || "Gagal menyimpan perubahan.");
+        }
+      } catch (err) {
+        alert("Kesalahan koneksi: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Simpan Perubahan";
+      }
+    });
+
+    function escapeHtml(str) {
+      const div = document.createElement("div");
+      div.textContent = str || "";
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>
