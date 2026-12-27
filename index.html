@@ -30,16 +30,30 @@
       z-index: 9999; padding: 16px;
     }
     .login-box {
-      background: var(--surface); padding: 40px; border-radius: 16px;
-      box-shadow: 0 10px 40px rgba(0,0,0,0.1); width: 100%; max-width: 400px;
+      background: var(--surface); padding: 36px 32px; border-radius: 16px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.1); width: 100%; max-width: 410px;
       border: 1px solid var(--border);
     }
-    .login-box h2 { text-align: center; margin-bottom: 20px; color: var(--primary); font-size: 1.4rem; }
+    .login-box h2 { text-align: center; margin-bottom: 6px; color: var(--primary); font-size: 1.45rem; }
+    .login-subtitle { text-align: center; color: var(--muted); font-size: 0.85rem; margin-bottom: 20px; }
+
+    /* Tab Switcher Login / Register */
+    .auth-tabs {
+      display: flex; background: #f1f5f9; border-radius: 8px; padding: 4px; margin-bottom: 20px;
+    }
+    .auth-tab {
+      flex: 1; padding: 8px; border: none; background: transparent; color: var(--muted);
+      font-weight: 600; font-size: 0.9rem; border-radius: 6px; cursor: pointer; transition: all 0.2s;
+    }
+    .auth-tab.active {
+      background: var(--surface); color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+
     .form-group { margin-bottom: 16px; }
     .form-group label { display: block; margin-bottom: 6px; font-weight: 500; font-size: 0.9rem; color: var(--muted); }
     .form-group input {
-      width: 100%; padding: 12px; border: 1px solid var(--border);
-      border-radius: 8px; font-size: 1rem;
+      width: 100%; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 0.98rem;
     }
     .form-group input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1); }
     .btn-login {
@@ -48,7 +62,8 @@
     }
     .btn-login:hover { background: var(--primary-hover); }
     .btn-login:disabled { opacity: 0.6; cursor: not-allowed; }
-    .error-msg { color: var(--red-text); background: var(--red-bg); padding: 10px; border-radius: 6px; margin-top: 12px; font-size: 0.88rem; display: none; text-align: center; }
+    .error-msg { color: var(--red-text); background: var(--red-bg); padding: 10px; border-radius: 6px; margin-top: 12px; font-size: 0.86rem; display: none; text-align: center; }
+    .success-msg { color: var(--green-text); background: var(--green-bg); padding: 10px; border-radius: 6px; margin-top: 12px; font-size: 0.86rem; display: none; text-align: center; }
     .session-expired-msg { color: var(--amber-text); background: var(--amber-bg); padding: 10px; border-radius: 6px; margin-bottom: 14px; font-size: 0.86rem; display: none; text-align: center; border: 1px solid #fde68a; }
 
     #mainApp { display: none; }
@@ -109,21 +124,35 @@
 
   <div id="loginOverlay">
     <div class="login-box">
-      <h2>Login</h2>
+      <h2>SitasiCheck</h2>
+      <p class="login-subtitle">Verifikasi Keaslian Sitasi & Daftar Pustaka</p>
+
+      <div class="auth-tabs">
+        <button type="button" id="tabLogin" class="auth-tab active" onclick="switchAuthMode('login')">Masuk</button>
+        <button type="button" id="tabRegister" class="auth-tab" onclick="switchAuthMode('register')">Daftar Akun</button>
+      </div>
+
       <div id="sessionExpiredMsg" class="session-expired-msg">
         Sesi Anda telah berakhir (batas 30 menit). Silakan login kembali.
       </div>
-      <form id="loginForm">
+
+      <form id="authForm">
         <div class="form-group">
           <label for="email">Email</label>
           <input type="email" id="email" placeholder="nama@email.com" required />
         </div>
         <div class="form-group">
           <label for="password">Password</label>
-          <input type="password" id="password" placeholder="••••••••" required />
+          <input type="password" id="password" placeholder="Minimal 6 karakter" minlength="6" required />
         </div>
-        <button type="submit" id="btnLogin" class="btn-login">Masuk</button>
-        <div id="loginError" class="error-msg"></div>
+        <div class="form-group" id="confirmPassGroup" style="display: none;">
+          <label for="confirmPassword">Konfirmasi Password</label>
+          <input type="password" id="confirmPassword" placeholder="Ulangi password" minlength="6" />
+        </div>
+
+        <button type="submit" id="btnAuthSubmit" class="btn-login">Masuk</button>
+        <div id="authError" class="error-msg"></div>
+        <div id="authSuccess" class="success-msg"></div>
       </form>
     </div>
   </div>
@@ -148,7 +177,11 @@
       </div>
 
       <div class="card">
-        <textarea id="citationInput" placeholder="Tempel daftar pustaka di sini (maksimal 15 baris sekali cek)...&#10;&#10;Contoh:&#10;LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436-444. 10.1038/nature14539&#10;10.1038/s41586-021-03819-2"></textarea>
+        <textarea id="citationInput" placeholder="Tempel daftar pustaka di sini (maksimal 15 baris sekali cek)...
+
+Contoh:
+LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436-444. 10.1038/nature14539
+10.1038/s41586-021-03819-2"></textarea>
         <div class="toolbar">
           <div class="btn-group">
             <button type="button" id="checkBtn" class="btn-primary" onclick="runCheck()">Periksa Sitasi</button>
@@ -159,13 +192,12 @@
         </div>
       </div>
 
-        <section id="resultSection" style="display: none;">
+      <section id="resultSection" style="display: none;">
         <div id="quotaBanner" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 0.88rem; font-weight: 600; display: none;"></div>
         <div id="summaryGrid" class="summary-grid"></div>
         <div id="bulkActions" class="bulk-actions"></div>
         <div id="resultsList"></div>
       </section>
-
     </main>
 
     <footer>
@@ -173,12 +205,40 @@
     </footer>
   </div>
 
-    <script>
-    
+  <script>
     const API_BASE_URL = 'https://sitasi-api.wahyudisofyan899.workers.dev';
-
-    const SESSION_DURATION_MS = 30 * 60 * 1000; 
+    const SESSION_DURATION_MS = 30 * 60 * 1000;
     let sessionInterval = null;
+    let currentAuthMode = 'login'; // 'login' atau 'register'
+
+    function switchAuthMode(mode) {
+      currentAuthMode = mode;
+      const tabLogin = document.getElementById('tabLogin');
+      const tabRegister = document.getElementById('tabRegister');
+      const confirmGroup = document.getElementById('confirmPassGroup');
+      const confirmInput = document.getElementById('confirmPassword');
+      const submitBtn = document.getElementById('btnAuthSubmit');
+      const errorDiv = document.getElementById('authError');
+      const successDiv = document.getElementById('authSuccess');
+
+      errorDiv.style.display = 'none';
+      successDiv.style.display = 'none';
+
+      if (mode === 'register') {
+        tabLogin.classList.remove('active');
+        tabRegister.classList.add('active');
+        confirmGroup.style.display = 'block';
+        confirmInput.required = true;
+        submitBtn.textContent = 'Daftar Sekarang';
+      } else {
+        tabRegister.classList.remove('active');
+        tabLogin.classList.add('active');
+        confirmGroup.style.display = 'none';
+        confirmInput.required = false;
+        confirmInput.value = '';
+        submitBtn.textContent = 'Masuk';
+      }
+    }
 
     function startSessionTimer(expiryTime) {
       if (sessionInterval) clearInterval(sessionInterval);
@@ -235,22 +295,32 @@
       }
     }
 
-   
-    document.getElementById('loginForm').addEventListener('submit', async function(e) {
+    document.getElementById('authForm').addEventListener('submit', async function(e) {
       e.preventDefault();
-      const email = document.getElementById('email').value;
+      const email = document.getElementById('email').value.trim();
       const password = document.getElementById('password').value;
-      const btn = document.getElementById('btnLogin');
-      const errorDiv = document.getElementById('loginError');
+      const confirmPassword = document.getElementById('confirmPassword').value;
+      const btn = document.getElementById('btnAuthSubmit');
+      const errorDiv = document.getElementById('authError');
+      const successDiv = document.getElementById('authSuccess');
       const expiredMsg = document.getElementById('sessionExpiredMsg');
 
-      btn.disabled = true;
-      btn.textContent = "Memproses...";
       errorDiv.style.display = 'none';
+      successDiv.style.display = 'none';
       if (expiredMsg) expiredMsg.style.display = 'none';
 
+      if (currentAuthMode === 'register' && password !== confirmPassword) {
+        errorDiv.textContent = "Konfirmasi password tidak cocok.";
+        errorDiv.style.display = 'block';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = currentAuthMode === 'login' ? "Memproses..." : "Mendaftarkan...";
+
       try {
-        const response = await fetch(`${API_BASE_URL}/api/login`, {
+        const endpoint = currentAuthMode === 'login' ? '/api/login' : '/api/register';
+        const response = await fetch(`${API_BASE_URL}${endpoint}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: email, password: password })
@@ -259,28 +329,35 @@
         const data = await response.json();
 
         if (data && data.success) {
-          const expiryTime = Date.now() + SESSION_DURATION_MS;
-          localStorage.setItem('sitasi_token', data.data.token);
-          localStorage.setItem('sitasi_user', data.data.email);
-          localStorage.setItem('sitasi_expiry', String(expiryTime));
+          if (currentAuthMode === 'login') {
+            const expiryTime = Date.now() + SESSION_DURATION_MS;
+            localStorage.setItem('sitasi_token', data.data.token);
+            localStorage.setItem('sitasi_user', data.data.email);
+            localStorage.setItem('sitasi_expiry', String(expiryTime));
 
-          document.getElementById('loginOverlay').style.display = 'none';
-          document.getElementById('mainApp').style.display = 'block';
-          startSessionTimer(expiryTime);
+            document.getElementById('loginOverlay').style.display = 'none';
+            document.getElementById('mainApp').style.display = 'block';
+            startSessionTimer(expiryTime);
+          } else {
+            // Jika registrasi berhasil, pindah ke tab login & tampilkan pesan sukses
+            document.getElementById('password').value = '';
+            switchAuthMode('login');
+            successDiv.textContent = data.message || "Registrasi berhasil! Silakan masuk dengan akun Anda.";
+            successDiv.style.display = 'block';
+          }
         } else {
-          errorDiv.textContent = data ? data.message : "Email atau password salah.";
+          errorDiv.textContent = (data && (data.message || data.error)) || "Proses gagal. Periksa kembali data Anda.";
           errorDiv.style.display = 'block';
         }
       } catch (err) {
-        errorDiv.textContent = "Gagal terhubung ke server login: " + err.message;
+        errorDiv.textContent = "Gagal terhubung ke server: " + err.message;
         errorDiv.style.display = 'block';
       } finally {
         btn.disabled = false;
-        btn.textContent = "Masuk";
+        btn.textContent = currentAuthMode === 'login' ? "Masuk" : "Daftar Sekarang";
       }
     });
 
-    
     let lastResults = [];
     const inputEl = document.getElementById("citationInput");
     const counterEl = document.getElementById("lineCounter");
@@ -382,8 +459,6 @@
       }
     }
 
-
-
     function formatApaAuthor(fullName) {
       const parts = String(fullName || "").trim().split(/\s+/);
       if (parts.length <= 1) return fullName;
@@ -448,7 +523,7 @@
       const cleanDoi = (m.doi || "").replace(/^https?:\/\/doi\.org\//i, "");
 
       const fields = [
-        `title = {${m.title || ""}}`,
+        `  title = {${m.title || ""}}`,
         m.authors?.length ? `  author = {${m.authors.join(" and ")}}` : "",
         m.journal ? `  journal = {${m.journal}}` : "",
         m.year && m.year !== "-" ? `  year = {${m.year}}` : "",
@@ -461,15 +536,16 @@
       return `@article{${key},\n${fields}\n}`;
     }
 
-        async function copyCitation(idx, format, btnEl) {
-        const m = lastResults[idx]?.match;
-        if (!m) return;
-        let text = "";
-        if (format === "apa") text = generateAPA(m);
-        else if (format === "vancouver") text = generateVancouver(m);
-        else text = generateBibTeX(m);
-        await copyToClipboard(text, btnEl);
-        }
+    async function copyCitation(idx, format, btnEl) {
+      const m = lastResults[idx]?.match;
+      if (!m) return;
+      let text = "";
+      if (format === "apa") text = generateAPA(m);
+      else if (format === "vancouver") text = generateVancouver(m);
+      else text = generateBibTeX(m);
+      await copyToClipboard(text, btnEl);
+    }
+
     async function copyAllValid(format, btnEl) {
       const validMatches = lastResults.filter(r => r.match).map(r => r.match);
       if (validMatches.length === 0) return;
@@ -480,22 +556,24 @@
       await copyToClipboard(text, btnEl);
     }
 
-        async function copyToClipboard(text, btnEl) {
-        try {
+    async function copyToClipboard(text, btnEl) {
+      try {
         await navigator.clipboard.writeText(text);
         const original = btnEl.textContent;
         btnEl.textContent = "Tersalin!";
         setTimeout(() => { btnEl.textContent = original; }, 1600);
-        } catch (e) {
+      } catch (e) {
         alert("Gagal menyalin otomatis.");
-        }
-        }
-        function escapeHtml(str) {
-        const div = document.createElement('div');
-        div.textContent = str || "";
-        return div.innerHTML;
-        }
-           function renderResults(results) {
+      }
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str || "";
+      return div.innerHTML;
+    }
+
+    function renderResults(results) {
       const summaryGrid = document.getElementById("summaryGrid");
       const bulkActions = document.getElementById("bulkActions");
       const list = document.getElementById("resultsList");
@@ -528,8 +606,9 @@
         const previewAuthors = authorList.slice(0, 3).join(", ") + (authorList.length > 3 ? ", dkk." : "");
         const targetJurnalUrl = m?.article_url || m?.doi || "";
         const cleanOaId = String(m?.openalex_id || "").replace(/^\/+/, "");
-        const oaWebUrl = cleanOaId ? ["https:/", "openalex.org", cleanOaId].join("/") : "";
-const scholarUrl = m?.title ? ["https:/", "scholar." + "google.com", "scholar?q="].join("/") + encodeURIComponent(m.title) : "";
+        const oaWebUrl = cleanOaId ? `https://openalex.org{cleanOaId}` : "";
+        const scholarUrl = m?.title ? `https://google.com{encodeURIComponent(m.title)}` : "";
+
         const detailHtml = m
           ? `<div class="match-details">
               <strong>${escapeHtml(m.title)}</strong> (${escapeHtml(m.year)})
@@ -561,5 +640,6 @@ const scholarUrl = m?.title ? ["https:/", "scholar." + "google.com", "scholar?q=
         `;
       }).join("");
     }
-
-</script>
+  </script>
+</body>
+</html>
