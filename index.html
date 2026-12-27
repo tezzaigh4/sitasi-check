@@ -109,7 +109,7 @@
 
   <div id="loginOverlay">
     <div class="login-box">
-      <h2>🔐 Login SitasiCheck</h2>
+      <h2>Login</h2>
       <div id="sessionExpiredMsg" class="session-expired-msg">
         Sesi Anda telah berakhir (batas 30 menit). Silakan login kembali.
       </div>
@@ -170,281 +170,319 @@
       SitasiCheck — Validasi Referensi Akademik terintegrasi Crossref, OpenAlex & JurnalCheck | Coder by <strong>tezzaigha</strong>
     </footer>
   </div>
- <script>
- 
-const API_BASE_URL = 'https://workers.dev';
-const SESSION_DURATION_MS = 30 * 60 * 1000; 
-let sessionInterval = null;
-function startSessionTimer(expiryTime) {
-if (sessionInterval) clearInterval(sessionInterval);
-const timerDisplay = document.getElementById('sessionTimerDisplay');
-function updateTimer() {
-const remaining = expiryTime - Date.now();
-if (remaining <= 0) {
-clearInterval(sessionInterval);
-logoutUser(true);
-return;
-}
-const totalSeconds = Math.floor(remaining / 1000);
-const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
-const seconds = String(totalSeconds % 60).padStart(2, '0');
-if (timerDisplay) timerDisplay.textContent = Sesi: ${minutes}:${seconds};
-}
-updateTimer();
-sessionInterval = setInterval(updateTimer, 1000);
-}
-function isSessionValid() {
-const token = localStorage.getItem('sitasi_token');
-const expiry = Number(localStorage.getItem('sitasi_expiry') || 0);
-if (!token || !expiry || Date.now() >= expiry) return false;
-return expiry;
-}
-window.addEventListener('DOMContentLoaded', () => {
-const validExpiry = isSessionValid();
-if (validExpiry) {
-document.getElementById('loginOverlay').style.display = 'none';
-document.getElementById('mainApp').style.display = 'block';
-startSessionTimer(validExpiry);
-} else {
-const hadToken = Boolean(localStorage.getItem('sitasi_token'));
-logoutUser(hadToken);
-}
-});
-function logoutUser(isExpired = false) {
-if (sessionInterval) clearInterval(sessionInterval);
-localStorage.removeItem('sitasi_token');
-localStorage.removeItem('sitasi_user');
-localStorage.removeItem('sitasi_expiry');
-document.getElementById('mainApp').style.display = 'none';
-document.getElementById('loginOverlay').style.display = 'flex';
-const expiredMsg = document.getElementById('sessionExpiredMsg');
-if (expiredMsg) {
-expiredMsg.style.display = isExpired ? 'block' : 'none';
-}
-}
-document.getElementById('loginForm').addEventListener('submit', async function(e) {
-e.preventDefault();
-const email = document.getElementById('email').value;
-const password = document.getElementById('password').value;
-const btn = document.getElementById('btnLogin');
-const errorDiv = document.getElementById('loginError');
-const expiredMsg = document.getElementById('sessionExpiredMsg');
-btn.disabled = true;
-btn.textContent = "Memproses...";
-errorDiv.style.display = 'none';
-if (expiredMsg) expiredMsg.style.display = 'none';
-try {
-const response = await fetch(${API_BASE_URL}/api/login, {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({ email: email, password: password })
-});
-const data = await response.json();
-if (data && data.success) {
-const expiryTime = Date.now() + SESSION_DURATION_MS;
-localStorage.setItem('sitasi_token', data.data.token);
-localStorage.setItem('sitasi_user', data.data.email);
-localStorage.setItem('sitasi_expiry', String(expiryTime));
-document.getElementById('loginOverlay').style.display = 'none';
-document.getElementById('mainApp').style.display = 'block';
-startSessionTimer(expiryTime);
-} else {
-errorDiv.textContent = data ? data.message : "Email atau password salah.";
-errorDiv.style.display = 'block';
-}
-} catch (err) {
-errorDiv.textContent = "Gagal terhubung ke server login.";
-errorDiv.style.display = 'block';
-} finally {
-btn.disabled = false;
-btn.textContent = "Masuk";
-}
-});
 
-let lastResults = [];
-const inputEl = document.getElementById("citationInput");
-const counterEl = document.getElementById("lineCounter");
-inputEl.addEventListener("input", () => {
-const lines = parseLines(inputEl.value);
-counterEl.textContent = ${lines.length} / 15 baris referensi;
-});
-function parseLines(text) {
-return text.split(/\r?\n/).map(line => line.trim()).filter(line => line.length > 5).slice(0, 15);
-}
-function loadSample() {
-inputEl.value = [
-"LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436-444. 10.1038/nature14539",
-"10.1038/s41586-021-03819-2",
-"Smith, J. R., & Doe, A. B. (2025). Quantum Hyper-Blockchain Neural Optimization in Underwater Agriculture. Journal of Imaginary Science, 99(4), 112-130."
-].join("\n");
-inputEl.dispatchEvent(new Event("input"));
-}
-function clearAll() {
-inputEl.value = "";
-inputEl.dispatchEvent(new Event("input"));
-document.getElementById("resultSection").style.display = "none";
-lastResults = [];
-}
-async function runCheck() {
-if (!isSessionValid()) {
-logoutUser(true);
-return;
-}
-const citations = parseLines(inputEl.value);
-if (citations.length === 0) {
-alert("Silakan masukkan minimal 1 baris referensi terlebih dahulu.");
-return;
-}
-const btn = document.getElementById("checkBtn");
-btn.disabled = true;
-btn.textContent = "Memverifikasi...";
-lastResults = [];
-try {
-const response = await fetch(${API_BASE_URL}/api/check, {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({ citations: citations })
-});
-const data = await response.json();
-if (response.ok && Array.isArray(data.results)) {
-lastResults = data.results;
-renderResults(lastResults);
-document.getElementById("resultSection").style.display = "block";
-} else {
-alert(data.error || "Gagal memverifikasi sitasi.");
-}
-} catch (err) {
-alert("Terjadi kesalahan koneksi: " + err.message);
-} finally {
-btn.disabled = false;
-btn.textContent = "Periksa Sitasi";
-}
-}
-function formatApaAuthor(fullName) {
-const parts = String(fullName || "").trim().split(/\s+/);
-if (parts.length <= 1) return fullName;
-const lastName = parts.pop();
-const initials = parts.map(p => p[0].toUpperCase() + ".").join(" ");
-return ${lastName}, ${initials};
-}
-function formatVancouverAuthor(fullName) {
-const parts = String(fullName || "").trim().split(/\s+/);
-if (parts.length <= 1) return fullName;
-const lastName = parts.pop();
-const initials = parts.map(p => p[0].toUpperCase()).join("");
-return ${lastName} ${initials};
-}
-function generateAPA(m) {
-const authors = (m.authors || []).map(formatApaAuthor);
-let authorStr = "";
-if (authors.length === 1) authorStr = authors[0];
-else if (authors.length > 1 && authors.length <= 20) authorStr = authors.slice(0, -1).join(", ") + ", & " + authors[authors.length - 1];
-else if (authors.length > 20) authorStr = authors.slice(0, 19).join(", ") + ", ... " + authors[authors.length - 1];
-const yearStr = m.year && m.year !== "-" ? (${m.year}). : "(n.d.).";
-const titleStr = m.title ? ${m.title.replace(/\.$/, "")}. : "";
-let journalPart = m.journal ? m.journal : "";
-if (m.volume) { journalPart += , ${m.volume}; if (m.issue) journalPart += (${m.issue}); }
-if (m.pages) journalPart += , ${m.pages};
-if (journalPart) journalPart += ".";
-const cleanDoi = (m.doi || "").replace(/^https?://doi.org//i, "");
-const doiStr = cleanDoi ?  https://doi.org{cleanDoi} : "";
-return [authorStr, yearStr, titleStr, journalPart].filter(Boolean).join(" ") + doiStr;
-}
-function generateVancouver(m) {
-const allAuthors = (m.authors || []).map(formatVancouverAuthor);
-let authorStr = "";
-if (allAuthors.length > 6) authorStr = allAuthors.slice(0, 6).join(", ") + ", et al.";
-else if (allAuthors.length > 0) authorStr = allAuthors.join(", ") + ".";
-const titleStr = m.title ? ${m.title.replace(/\.$/, "")}. : "";
-const journalStr = m.journal ? ${m.journal.replace(/\.$/, "")}. : "";
-const yearStr = m.year && m.year !== "-" ? ${m.year} : "";
-let volIssuePages = "";
-if (m.volume) { volIssuePages += ;${m.volume}; if (m.issue) volIssuePages += (${m.issue}); }
-if (m.pages) { volIssuePages += :${m.pages}; }
-const pubDetail = [yearStr + volIssuePages].filter(Boolean).join("");
-const pubStr = pubDetail ? ${pubDetail}. : "";
-const cleanDoi = (m.doi || "").replace(/^https?://doi.org//i, "");
-const doiStr = cleanDoi ? doi:${cleanDoi} : "";
-return [authorStr, titleStr, journalStr, pubStr, doiStr].filter(Boolean).join(" ");
-}
-function generateBibTeX(m) {
-const firstAuthorLast = (m.authors?.[0] || "anon").split(/\s+/).pop().toLowerCase().replace(/[^a-z0-9]/g, "");
-const year = m.year && m.year !== "-" ? m.year : "nodate";
-const firstWord = (m.title || "ref").split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9]/g, "");
-const key = ${firstAuthorLast}${year}${firstWord};
-const cleanDoi = (m.doi || "").replace(/^https?://doi.org//i, "");
-const fields = [
-  title = {${m.title || ""}},
-m.authors?.length ?   author = {${m.authors.join(" and ")}} : "",
-m.journal ?   journal = {${m.journal}} : "",
-m.year && m.year !== "-" ?   year = {${m.year}} : "",
-m.volume ?   volume = {${m.volume}} : "",
-m.issue ?   number = {${m.issue}} : "",
-m.pages ?   pages = {${m.pages}} : "",
-cleanDoi ?   doi = {${cleanDoi}} : ""
-].filter(Boolean).join(",\n");
-return @article{${key},\n${fields}\n};
-}
-async function copyCitation(idx, format, btnEl) {
-const m = lastResults[idx]?.match;
-if (!m) return;
-let text = "";
-if (format === "apa") text = generateAPA(m);
-else if (format === "vancouver") text = generateVancouver(m);
-else text = generateBibTeX(m);
-await copyToClipboard(text, btnEl);
-}
-async function copyAllValid(format, btnEl) {
-const validMatches = lastResults.filter(r => r.match).map(r => r.match);
-if (validMatches.length === 0) return;
-let text = "";
-if (format === "apa") text = validMatches.map(m => generateAPA(m)).join("\n\n");
-else if (format === "vancouver") text = validMatches.map((m, i) => ${i + 1}. ${generateVancouver(m)}).join("\n");
-else text = validMatches.map(m => generateBibTeX(m)).join("\n\n");
-await copyToClipboard(text, btnEl);
-}
-async function copyToClipboard(text, btnEl) {
-try {
-await navigator.clipboard.writeText(text);
-const original = btnEl.textContent;
-btnEl.textContent = "Tersalin!";
-setTimeout(() => { btnEl.textContent = original; }, 1600);
-} catch (e) {
-alert("Gagal menyalin otomatis.");
-}
-}
-function escapeHtml(str) {
-const div = document.createElement('div');
-div.textContent = str || "";
-return div.innerHTML;
-}
-function renderResults(results) {
-const summaryGrid = document.getElementById("summaryGrid");
-const bulkActions = document.getElementById("bulkActions");
-const list = document.getElementById("resultsList");
-const validCount = results.filter(r => r.status === "VALID").length;
-const warnCount = results.filter(r => r.status === "NOT_FOUND" || r.status === "ERROR").length;
-const dangerCount = results.filter(r => r.status === "RETRACTED" || r.status === "PREDATORY").length;
-const hasMatches = results.some(r => r.match);
-summaryGrid.innerHTML = <div class="stat-box"><div class="stat-num">${results.length}</div><div class="stat-label">Total Diperiksa</div></div> <div class="stat-box"><div class="stat-num" style="color:#166534;">${validCount}</div><div class="stat-label">Terverifikasi</div></div> <div class="stat-box"><div class="stat-num" style="color:#92400e;">${warnCount}</div><div class="stat-label">Tidak Ditemukan</div></div> <div class="stat-box"><div class="stat-num" style="color:#991b1b;">${dangerCount}</div><div class="stat-label">Retracted / Predator</div></div>;
-bulkActions.innerHTML = hasMatches
-? <button class="btn-copy" onclick="copyAllValid('apa', this)">Salin Semua APA 7th</button> <button class="btn-copy" onclick="copyAllValid('vancouver', this)">Salin Semua Vancouver</button> <button class="btn-copy" onclick="copyAllValid('bibtex', this)">Salin Semua BibTeX</button>
-: "";
-list.innerHTML = results.map((item, idx) => {
-let badgeClass = "badge-valid";
-if (item.status === "NOT_FOUND" || item.status === "ERROR") badgeClass = "badge-warning";
-if (item.status === "RETRACTED" || item.status === "PREDATORY") badgeClass = "badge-danger";
-const m = item.match;
-const authorList = m?.authors || [];
-const previewAuthors = authorList.slice(0, 3).join(", ") + (authorList.length > 3 ? ", dkk." : "");
-const targetJurnalUrl = m?.article_url || m?.doi || "";
-const cleanOaId = String(m?.openalex_id || "").replace(/^/+/, "");
-const oaWebUrl = cleanOaId ? https://openalex.org{cleanOaId} : "";
-const scholarUrl = m?.title ? https://google.com{encodeURIComponent(m.title)} : "";
-const detailHtml = m
-? <div class="match-details"> <strong>${escapeHtml(m.title)}</strong> (${escapeHtml(m.year)}) <div class="match-meta"> Penulis: ${escapeHtml(previewAuthors || "-")} &bull; Jurnal: <em>${escapeHtml(m.journal || "-")}</em> &bull; Disitasi: ${m.cited_by}x ${targetJurnalUrl ?  • Buka Jurnal: ""} ${m.pdf_url ? • PDF: ""} ${oaWebUrl ? • OpenAlex: ""} ${scholarUrl ? • Google Scholar : ""} </div> <div class="copy-bar"> <button class="btn-copy" onclick="copyCitation(${idx}, 'apa', this)">Salin APA</button> <button class="btn-copy" onclick="copyCitation(${idx}, 'vancouver', this)">Salin Vancouver</button> <button class="btn-copy" onclick="copyCitation(${idx}, 'bibtex', this)">Salin BibTeX</button> </div> </div>
-: <div class="match-details">Referensi tidak ditemukan di database OpenAlex maupun Crossref.</div>;
-return <div class="result-item"> <div class="result-header"> <span class="badge ${badgeClass}">${escapeHtml(item.badge)}</span> </div> <div class="raw-quote">${escapeHtml(item.input)}</div> ${detailHtml} </div>;
-}).join("");
-}
-  </script>
+    <script>
+    
+    const API_BASE_URL = 'https://sitasi-api.wahyudisofyan899.workers.dev';
+
+    const SESSION_DURATION_MS = 30 * 60 * 1000; 
+    let sessionInterval = null;
+
+    function startSessionTimer(expiryTime) {
+      if (sessionInterval) clearInterval(sessionInterval);
+      const timerDisplay = document.getElementById('sessionTimerDisplay');
+
+      function updateTimer() {
+        const remaining = expiryTime - Date.now();
+        if (remaining <= 0) {
+          clearInterval(sessionInterval);
+          logoutUser(true);
+          return;
+        }
+        const totalSeconds = Math.floor(remaining / 1000);
+        const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+        const seconds = String(totalSeconds % 60).padStart(2, '0');
+        if (timerDisplay) timerDisplay.textContent = `Sesi: ${minutes}:${seconds}`;
+      }
+
+      updateTimer();
+      sessionInterval = setInterval(updateTimer, 1000);
+    }
+
+    function isSessionValid() {
+      const token = localStorage.getItem('sitasi_token');
+      const expiry = Number(localStorage.getItem('sitasi_expiry') || 0);
+      if (!token || !expiry || Date.now() >= expiry) return false;
+      return expiry;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const validExpiry = isSessionValid();
+      if (validExpiry) {
+        document.getElementById('loginOverlay').style.display = 'none';
+        document.getElementById('mainApp').style.display = 'block';
+        startSessionTimer(validExpiry);
+      } else {
+        const hadToken = Boolean(localStorage.getItem('sitasi_token'));
+        logoutUser(hadToken);
+      }
+    });
+
+    function logoutUser(isExpired = false) {
+      if (sessionInterval) clearInterval(sessionInterval);
+      localStorage.removeItem('sitasi_token');
+      localStorage.removeItem('sitasi_user');
+      localStorage.removeItem('sitasi_expiry');
+
+      document.getElementById('mainApp').style.display = 'none';
+      document.getElementById('loginOverlay').style.display = 'flex';
+
+      const expiredMsg = document.getElementById('sessionExpiredMsg');
+      if (expiredMsg) {
+        expiredMsg.style.display = isExpired ? 'block' : 'none';
+      }
+    }
+
+   
+    document.getElementById('loginForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const btn = document.getElementById('btnLogin');
+      const errorDiv = document.getElementById('loginError');
+      const expiredMsg = document.getElementById('sessionExpiredMsg');
+
+      btn.disabled = true;
+      btn.textContent = "Memproses...";
+      errorDiv.style.display = 'none';
+      if (expiredMsg) expiredMsg.style.display = 'none';
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email, password: password })
+        });
+
+        const data = await response.json();
+
+        if (data && data.success) {
+          const expiryTime = Date.now() + SESSION_DURATION_MS;
+          localStorage.setItem('sitasi_token', data.data.token);
+          localStorage.setItem('sitasi_user', data.data.email);
+          localStorage.setItem('sitasi_expiry', String(expiryTime));
+
+          document.getElementById('loginOverlay').style.display = 'none';
+          document.getElementById('mainApp').style.display = 'block';
+          startSessionTimer(expiryTime);
+        } else {
+          errorDiv.textContent = data ? data.message : "Email atau password salah.";
+          errorDiv.style.display = 'block';
+        }
+      } catch (err) {
+        errorDiv.textContent = "Gagal terhubung ke server login: " + err.message;
+        errorDiv.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Masuk";
+      }
+    });
+
+    
+    let lastResults = [];
+    const inputEl = document.getElementById("citationInput");
+    const counterEl = document.getElementById("lineCounter");
+
+    inputEl.addEventListener("input", () => {
+      const lines = parseLines(inputEl.value);
+      counterEl.textContent = `${lines.length} / 15 baris referensi`;
+    });
+
+    function parseLines(text) {
+      return text.split(/\r?\n/).map(line => line.trim()).filter(line => line.length > 5).slice(0, 15);
+    }
+
+    function loadSample() {
+      inputEl.value = [
+        "LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436-444. 10.1038/nature14539",
+        "10.1038/s41586-021-03819-2",
+        "Smith, J. R., & Doe, A. B. (2025). Quantum Hyper-Blockchain Neural Optimization in Underwater Agriculture. Journal of Imaginary Science, 99(4), 112-130."
+      ].join("\n");
+      inputEl.dispatchEvent(new Event("input"));
+    }
+
+    function clearAll() {
+      inputEl.value = "";
+      inputEl.dispatchEvent(new Event("input"));
+      document.getElementById("resultSection").style.display = "none";
+      lastResults = [];
+    }
+
+    async function runCheck() {
+      if (!isSessionValid()) {
+        logoutUser(true);
+        return;
+      }
+
+      const citations = parseLines(inputEl.value);
+      if (citations.length === 0) {
+        alert("Silakan masukkan minimal 1 baris referensi terlebih dahulu.");
+        return;
+      }
+
+      const btn = document.getElementById("checkBtn");
+      btn.disabled = true;
+      btn.textContent = "Memverifikasi...";
+      lastResults = [];
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/check`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ citations: citations })
+        });
+
+        const data = await response.json();
+        if (response.ok && Array.isArray(data.results)) {
+          lastResults = data.results;
+          renderResults(lastResults);
+          document.getElementById("resultSection").style.display = "block";
+        } else {
+          alert(data.error || "Gagal memverifikasi sitasi.");
+        }
+      } catch (err) {
+        alert("Terjadi kesalahan koneksi: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Periksa Sitasi";
+      }
+    }
+
+    function formatApaAuthor(fullName) {
+      const parts = String(fullName || "").trim().split(/\s+/);
+      if (parts.length <= 1) return fullName;
+      const lastName = parts.pop();
+      const initials = parts.map(p => p[0].toUpperCase() + ".").join(" ");
+      return `${lastName}, ${initials}`;
+    }
+
+    function formatVancouverAuthor(fullName) {
+      const parts = String(fullName || "").trim().split(/\s+/);
+      if (parts.length <= 1) return fullName;
+      const lastName = parts.pop();
+      const initials = parts.map(p => p[0].toUpperCase()).join("");
+      return `${lastName} ${initials}`;
+    }
+
+    function generateAPA(m) {
+      const authors = (m.authors || []).map(formatApaAuthor);
+      let authorStr = "";
+      if (authors.length === 1) authorStr = authors[0];
+      else if (authors.length > 1 && authors.length <= 20) authorStr = authors.slice(0, -1).join(", ") + ", & " + authors[authors.length - 1];
+      else if (authors.length > 20) authorStr = authors.slice(0, 19).join(", ") + ", ... " + authors[authors.length - 1];
+
+      const yearStr = m.year && m.year !== "-" ? `(${m.year}).` : "(n.d.).";
+      const titleStr = m.title ? `${m.title.replace(/\.$/, "")}.` : "";
+      let journalPart = m.journal ? m.journal : "";
+      if (m.volume) { journalPart += `, ${m.volume}`; if (m.issue) journalPart += `(${m.issue})`; }
+      if (m.pages) journalPart += `, ${m.pages}`;
+      if (journalPart) journalPart += ".";
+
+      const cleanDoi = (m.doi || "").replace(/^https?:\/\/doi\.org\//i, "");
+      const doiStr = cleanDoi ? ` https://doi.org{cleanDoi}` : "";
+      return [authorStr, yearStr, titleStr, journalPart].filter(Boolean).join(" ") + doiStr;
+    }
+
+    function generateVancouver(m) {
+      const allAuthors = (m.authors || []).map(formatVancouverAuthor);
+      let authorStr = "";
+      if (allAuthors.length > 6) authorStr = allAuthors.slice(0, 6).join(", ") + ", et al.";
+      else if (allAuthors.length > 0) authorStr = allAuthors.join(", ") + ".";
+
+      const titleStr = m.title ? `${m.title.replace(/\.$/, "")}.` : "";
+      const journalStr = m.journal ? `${m.journal.replace(/\.$/, "")}.` : "";
+      const yearStr = m.year && m.year !== "-" ? `${m.year}` : "";
+
+      let volIssuePages = "";
+      if (m.volume) { volIssuePages += `;${m.volume}`; if (m.issue) volIssuePages += `(${m.issue})`; }
+      if (m.pages) { volIssuePages += `:${m.pages}`; }
+      const pubDetail = [yearStr + volIssuePages].filter(Boolean).join("");
+      const pubStr = pubDetail ? `${pubDetail}.` : "";
+
+      const cleanDoi = (m.doi || "").replace(/^https?:\/\/doi\.org\//i, "");
+      const doiStr = cleanDoi ? `doi:${cleanDoi}` : "";
+      return [authorStr, titleStr, journalStr, pubStr, doiStr].filter(Boolean).join(" ");
+    }
+
+    function generateBibTeX(m) {
+      const firstAuthorLast = (m.authors?.[0] || "anon").split(/\s+/).pop().toLowerCase().replace(/[^a-z0-9]/g, "");
+      const year = m.year && m.year !== "-" ? m.year : "nodate";
+      const firstWord = (m.title || "ref").split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+      const key = `${firstAuthorLast}${year}${firstWord}`;
+      const cleanDoi = (m.doi || "").replace(/^https?:\/\/doi\.org\//i, "");
+
+      const fields = [
+        `  title = {${m.title || ""}}`,
+        m.authors?.length ? `  author = {${m.authors.join(" and ")}}` : "",
+        m.journal ? `  journal = {${m.journal}}` : "",
+        m.year && m.year !== "-" ? `  year = {${m.year}}` : "",
+        m.volume ?   volume = {${m.volume}} : "",
+        m.issue ?   number = {${m.issue}} : "",
+        m.pages ?   pages = {${m.pages}} : "",
+        cleanDoi ?   doi = {${cleanDoi}} : ""
+        ].filter(Boolean).join(",\n");
+        return @article{${key},\n${fields}\n};
+        }
+        async function copyCitation(idx, format, btnEl) {
+        const m = lastResults[idx]?.match;
+        if (!m) return;
+        let text = "";
+        if (format === "apa") text = generateAPA(m);
+        else if (format === "vancouver") text = generateVancouver(m);
+        else text = generateBibTeX(m);
+        await copyToClipboard(text, btnEl);
+        }
+        async function copyAllValid(format, btnEl) {
+        const validMatches = lastResults.filter(r => r.match).map(r => r.match);
+        if (validMatches.length === 0) return;
+        let text = "";
+        if (format === "apa") text = validMatches.map(m => generateAPA(m)).join("\n\n");
+        else if (format === "vancouver") text = validMatches.map((m, i) => ${i + 1}. ${generateVancouver(m)}).join("\n");
+        else text = validMatches.map(m => generateBibTeX(m)).join("\n\n");
+        await copyToClipboard(text, btnEl);
+        }
+        async function copyToClipboard(text, btnEl) {
+        try {
+        await navigator.clipboard.writeText(text);
+        const original = btnEl.textContent;
+        btnEl.textContent = "Tersalin!";
+        setTimeout(() => { btnEl.textContent = original; }, 1600);
+        } catch (e) {
+        alert("Gagal menyalin otomatis.");
+        }
+        }
+        function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str || "";
+        return div.innerHTML;
+        }
+        function renderResults(results) {
+        const summaryGrid = document.getElementById("summaryGrid");
+        const bulkActions = document.getElementById("bulkActions");
+        const list = document.getElementById("resultsList");
+        const validCount = results.filter(r => r.status === "VALID").length;
+        const warnCount = results.filter(r => r.status === "NOT_FOUND" || r.status === "ERROR").length;
+        const dangerCount = results.filter(r => r.status === "RETRACTED" || r.status === "PREDATORY").length;
+        const hasMatches = results.some(r => r.match);
+        summaryGrid.innerHTML = <div class="stat-box"><div class="stat-num">${results.length}</div><div class="stat-label">Total Diperiksa</div></div> <div class="stat-box"><div class="stat-num" style="color:#166534;">${validCount}</div><div class="stat-label">Terverifikasi</div></div> <div class="stat-box"><div class="stat-num" style="color:#92400e;">${warnCount}</div><div class="stat-label">Tidak Ditemukan</div></div> <div class="stat-box"><div class="stat-num" style="color:#991b1b;">${dangerCount}</div><div class="stat-label">Retracted / Predator</div></div>;
+        bulkActions.innerHTML = hasMatches
+        ? <button class="btn-copy" onclick="copyAllValid('apa', this)">Salin Semua APA 7th</button> <button class="btn-copy" onclick="copyAllValid('vancouver', this)">Salin Semua Vancouver</button> <button class="btn-copy" onclick="copyAllValid('bibtex', this)">Salin Semua BibTeX</button>
+        : "";
+        list.innerHTML = results.map((item, idx) => {
+        let badgeClass = "badge-valid";
+        if (item.status === "NOT_FOUND" || item.status === "ERROR") badgeClass = "badge-warning";
+        if (item.status === "RETRACTED" || item.status === "PREDATORY") badgeClass = "badge-danger";
+        const m = item.match;
+        const authorList = m?.authors || [];
+        const previewAuthors = authorList.slice(0, 3).join(", ") + (authorList.length > 3 ? ", dkk." : "");
+        const targetJurnalUrl = m?.article_url || m?.doi || "";
+        const cleanOaId = String(m?.openalex_id || "").replace(/^/+/, "");
+        const oaWebUrl = cleanOaId ? https://openalex.org{cleanOaId} : "";
+        const scholarUrl = m?.title ? https://google.com{encodeURIComponent(m.title)} : "";
+        const detailHtml = m
+        ? <div class="match-details"> <strong>${escapeHtml(m.title)}</strong> (${escapeHtml(m.year)}) <div class="match-meta"> Penulis: ${escapeHtml(previewAuthors || "-")} &bull; Jurnal: <em>${escapeHtml(m.journal || "-")}</em> &bull; Disitasi: ${m.cited_by}x ${targetJurnalUrl ?  • Buka Jurnal: ""} ${m.pdf_url ? • PDF: ""} ${oaWebUrl ? • OpenAlex: ""} ${scholarUrl ? • Google Scholar : ""} </div> <div class="copy-bar"> <button class="btn-copy" onclick="copyCitation(${idx}, 'apa', this)">Salin APA</button> <button class="btn-copy" onclick="copyCitation(${idx}, 'vancouver', this)">Salin Vancouver</button> <button class="btn-copy" onclick="copyCitation(${idx}, 'bibtex', this)">Salin BibTeX</button> </div> </div>
+        : <div class="match-details">Referensi tidak ditemukan di database OpenAlex maupun Crossref.</div>;
+        return <div class="result-item"> <div class="result-header"> <span class="badge ${badgeClass}">${escapeHtml(item.badge)}</span> </div> <div class="raw-quote">${escapeHtml(item.input)}</div> ${detailHtml} </div>;
+        }).join("");
+        }
+</script>
