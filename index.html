@@ -165,6 +165,7 @@
     <header>
       <a href="#" class="brand">SitasiCheck</a>
       <nav class="nav-links">
+        <a href="admin.html" id="adminNavLink" style="display: none; background: #e0e7ff; color: #3730a3; padding: 4px 10px; border-radius: 6px; font-weight: 700;">Panel Admin</a>
         <a href="#">TzDevPortal</a>
         <a href="#">JurnalFinder</a>
         <a href="#">JurnalCheck</a>
@@ -383,11 +384,17 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
       return expiry;
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
+       window.addEventListener('DOMContentLoaded', () => {
       const validExpiry = isSessionValid();
       if (validExpiry) {
         document.getElementById('loginOverlay').style.display = 'none';
         document.getElementById('mainApp').style.display = 'block';
+
+        const adminLink = document.getElementById('adminNavLink');
+        if (adminLink && localStorage.getItem('sitasi_role') === 'admin') {
+          adminLink.style.display = 'inline-block';
+        }
+
         startSessionTimer(validExpiry);
       } else {
         const hadToken = Boolean(localStorage.getItem('sitasi_token'));
@@ -399,7 +406,11 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
       if (sessionInterval) clearInterval(sessionInterval);
       localStorage.removeItem('sitasi_token');
       localStorage.removeItem('sitasi_user');
+      localStorage.removeItem('sitasi_role');
       localStorage.removeItem('sitasi_expiry');
+
+      const adminLink = document.getElementById('adminNavLink');
+      if (adminLink) adminLink.style.display = 'none';
 
       document.getElementById('mainApp').style.display = 'none';
       document.getElementById('loginOverlay').style.display = 'flex';
@@ -409,6 +420,7 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
         expiredMsg.style.display = isExpired ? 'block' : 'none';
       }
     }
+
 
     document.getElementById('authForm').addEventListener('submit', async function(e) {
       e.preventDefault();
@@ -443,34 +455,39 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
 
         const data = await response.json();
 
-        if (data && data.success) {
+         if (data && data.success) {
           if (currentAuthMode === 'login') {
             const expiryTime = Date.now() + SESSION_DURATION_MS;
+            const userRole = data.data.role || 'user';
+
             localStorage.setItem('sitasi_token', data.data.token);
             localStorage.setItem('sitasi_user', data.data.email);
+            localStorage.setItem('sitasi_role', userRole);
             localStorage.setItem('sitasi_expiry', String(expiryTime));
+
+            const adminLink = document.getElementById('adminNavLink');
+            if (adminLink) {
+              adminLink.style.display = (userRole === 'admin') ? 'inline-block' : 'none';
+            }
 
             document.getElementById('loginOverlay').style.display = 'none';
             document.getElementById('mainApp').style.display = 'block';
             startSessionTimer(expiryTime);
           } else {
-            // Jika registrasi berhasil, pindah ke tab login & tampilkan pesan sukses
             document.getElementById('password').value = '';
             switchAuthMode('login');
-            successDiv.textContent = data.message || "Registrasi berhasil! Silakan masuk dengan akun Anda.";
+            successDiv.textContent = data.message || "Registrasi berhasil! Silakan cek kotak masuk/spam email Anda untuk verifikasi sebelum login.";
             successDiv.style.display = 'block';
           }
         } else {
           errorDiv.textContent = (data && (data.message || data.error)) || "Proses gagal. Periksa kembali data Anda.";
           errorDiv.style.display = 'block';
+          const resendBox = document.getElementById('resendBox');
+          if (resendBox) {
+            resendBox.style.display = (data && data.needVerification) ? 'block' : 'none';
+          }
         }
-      } catch (err) {
-        errorDiv.textContent = "Gagal terhubung ke server: " + err.message;
-        errorDiv.style.display = 'block';
-      } finally {
-        btn.disabled = false;
-        btn.textContent = currentAuthMode === 'login' ? "Masuk" : "Daftar Sekarang";
-      }
+
     });
 
     let lastResults = [];
