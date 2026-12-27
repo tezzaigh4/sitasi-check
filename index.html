@@ -308,7 +308,7 @@
       lastResults = [];
     }
 
-    async function runCheck() {
+        async function runCheck() {
       if (!isSessionValid()) {
         logoutUser(true);
         return;
@@ -326,11 +326,20 @@
       lastResults = [];
 
       try {
+        const token = localStorage.getItem('sitasi_token') || "";
         const response = await fetch(`${API_BASE_URL}/api/check`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
           body: JSON.stringify({ citations: citations })
         });
+
+        if (response.status === 401) {
+          logoutUser(true);
+          return;
+        }
 
         const data = await response.json();
         if (response.ok && Array.isArray(data.results)) {
@@ -347,6 +356,7 @@
         btn.textContent = "Periksa Sitasi";
       }
     }
+
 
     function formatApaAuthor(fullName) {
       const parts = String(fullName || "").trim().split(/\s+/);
