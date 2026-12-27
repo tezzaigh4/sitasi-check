@@ -412,17 +412,19 @@
       const cleanDoi = (m.doi || "").replace(/^https?:\/\/doi\.org\//i, "");
 
       const fields = [
-        `  title = {${m.title || ""}}`,
+        `title = {${m.title || ""}}`,
         m.authors?.length ? `  author = {${m.authors.join(" and ")}}` : "",
         m.journal ? `  journal = {${m.journal}}` : "",
         m.year && m.year !== "-" ? `  year = {${m.year}}` : "",
-        m.volume ?   volume = {${m.volume}} : "",
-        m.issue ?   number = {${m.issue}} : "",
-        m.pages ?   pages = {${m.pages}} : "",
-        cleanDoi ?   doi = {${cleanDoi}} : ""
-        ].filter(Boolean).join(",\n");
-        return @article{${key},\n${fields}\n};
-        }
+        m.volume ? `  volume = {${m.volume}}` : "",
+        m.issue ? `  number = {${m.issue}}` : "",
+        m.pages ? `  pages = {${m.pages}}` : "",
+        cleanDoi ? `  doi = {${cleanDoi}}` : ""
+      ].filter(Boolean).join(",\n");
+
+      return `@article{${key},\n${fields}\n}`;
+    }
+
         async function copyCitation(idx, format, btnEl) {
         const m = lastResults[idx]?.match;
         if (!m) return;
