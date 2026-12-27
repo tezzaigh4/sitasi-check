@@ -159,11 +159,13 @@
         </div>
       </div>
 
-      <section id="resultSection" style="display: none;">
+        <section id="resultSection" style="display: none;">
+        <div id="quotaBanner" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 0.88rem; font-weight: 600; display: none;"></div>
         <div id="summaryGrid" class="summary-grid"></div>
         <div id="bulkActions" class="bulk-actions"></div>
         <div id="resultsList"></div>
       </section>
+
     </main>
 
     <footer>
@@ -308,7 +310,7 @@
       lastResults = [];
     }
 
-        async function runCheck() {
+    async function runCheck() {
       if (!isSessionValid()) {
         logoutUser(true);
         return;
@@ -321,6 +323,7 @@
       }
 
       const btn = document.getElementById("checkBtn");
+      const quotaBanner = document.getElementById("quotaBanner");
       btn.disabled = true;
       btn.textContent = "Memverifikasi...";
       lastResults = [];
@@ -331,7 +334,7 @@
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
+            'Authorization': 'Bearer ' + token
           },
           body: JSON.stringify({ citations: citations })
         });
@@ -342,10 +345,32 @@
         }
 
         const data = await response.json();
+
+        if (response.status === 429) {
+          alert(data.error || "Batas kuota harian Anda telah habis.");
+          if (quotaBanner) {
+            quotaBanner.style.display = "block";
+            quotaBanner.style.background = "#fee2e2";
+            quotaBanner.style.color = "#991b1b";
+            quotaBanner.style.borderColor = "#fecaca";
+            quotaBanner.textContent = "⚠️ Kuota Harian Habis (0x tersisa). Silakan coba lagi besok.";
+            document.getElementById("resultSection").style.display = "block";
+          }
+          return;
+        }
+
         if (response.ok && Array.isArray(data.results)) {
           lastResults = data.results;
           renderResults(lastResults);
           document.getElementById("resultSection").style.display = "block";
+
+          if (quotaBanner && data.remaining_quota !== null && data.remaining_quota !== undefined) {
+            quotaBanner.style.display = "block";
+            quotaBanner.style.background = "#eff6ff";
+            quotaBanner.style.color = "#1d4ed8";
+            quotaBanner.style.borderColor = "#bfdbfe";
+            quotaBanner.textContent = `📊 Sisa Kuota Cek Hari Ini: ${data.remaining_quota}x percobaan`;
+          }
         } else {
           alert(data.error || "Gagal memverifikasi sitasi.");
         }
@@ -356,6 +381,7 @@
         btn.textContent = "Periksa Sitasi";
       }
     }
+
 
 
     function formatApaAuthor(fullName) {
