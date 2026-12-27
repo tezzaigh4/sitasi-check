@@ -312,7 +312,7 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
         btn.disabled = false;
         btn.textContent = currentAuthMode === 'login' ? "Masuk" : "Daftar Sekarang";
       }
-    
+    ));
 
     async function resendVerification() {
       const email = document.getElementById('email').value.trim();
@@ -422,7 +422,7 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
     }
 
 
-    document.getElementById('authForm').addEventListener('submit', async function(e) {
+        document.getElementById('authForm').addEventListener('submit', async function(e) {
       e.preventDefault();
       const email = document.getElementById('email').value.trim();
       const password = document.getElementById('password').value;
@@ -430,10 +430,12 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
       const btn = document.getElementById('btnAuthSubmit');
       const errorDiv = document.getElementById('authError');
       const successDiv = document.getElementById('authSuccess');
+      const resendBox = document.getElementById('resendBox');
       const expiredMsg = document.getElementById('sessionExpiredMsg');
 
       errorDiv.style.display = 'none';
       successDiv.style.display = 'none';
+      if (resendBox) resendBox.style.display = 'none';
       if (expiredMsg) expiredMsg.style.display = 'none';
 
       if (currentAuthMode === 'register' && password !== confirmPassword) {
@@ -447,7 +449,7 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
 
       try {
         const endpoint = currentAuthMode === 'login' ? '/api/login' : '/api/register';
-        const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+        const response = await fetch(API_BASE_URL + endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: email, password: password })
@@ -455,7 +457,7 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
 
         const data = await response.json();
 
-         if (data && data.success) {
+        if (data && data.success) {
           if (currentAuthMode === 'login') {
             const expiryTime = Date.now() + SESSION_DURATION_MS;
             const userRole = data.data.role || 'user';
@@ -482,13 +484,19 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
         } else {
           errorDiv.textContent = (data && (data.message || data.error)) || "Proses gagal. Periksa kembali data Anda.";
           errorDiv.style.display = 'block';
-          const resendBox = document.getElementById('resendBox');
           if (resendBox) {
             resendBox.style.display = (data && data.needVerification) ? 'block' : 'none';
           }
         }
-
+      } catch (err) {
+        errorDiv.textContent = "Gagal terhubung ke server: " + err.message;
+        errorDiv.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = currentAuthMode === 'login' ? "Masuk" : "Daftar Sekarang";
+      }
     });
+
 
     let lastResults = [];
     const inputEl = document.getElementById("citationInput");
