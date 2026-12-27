@@ -296,7 +296,7 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
       if (role === 'admin' && nav) {
         const a = document.createElement('a');
         a.id = 'dynamicAdminBtn';
-        a.href = ['admin', 'html'].join('.'); // Menyamarkan nama file dari pencarian teks biasa
+         a.href = ['panel-tezzaigha-04', 'html'].join('.');
         a.textContent = 'Panel Admin';
         a.style.cssText = 'background: #e0e7ff; color: #3730a3; padding: 4px 10px; border-radius: 6px; font-weight: 700;';
         nav.insertBefore(a, nav.firstChild);
@@ -339,6 +339,8 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
         document.getElementById('loginOverlay').style.display = 'none';
         document.getElementById('mainApp').style.display = 'block';
 
+        renderAdminButton(localStorage.getItem('sitasi_role'));
+
         const adminLink = document.getElementById('adminNavLink');
         if (adminLink && localStorage.getItem('sitasi_role') === 'admin') {
           adminLink.style.display = 'inline-block';
@@ -360,6 +362,7 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
 
       const adminLink = document.getElementById('adminNavLink');
       if (adminLink) adminLink.style.display = 'none';
+      renderAdminButton(null);
 
       document.getElementById('mainApp').style.display = 'none';
       document.getElementById('loginOverlay').style.display = 'flex';
@@ -420,6 +423,7 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
             if (adminLink) {
               adminLink.style.display = (userRole === 'admin') ? 'inline-block' : 'none';
             }
+            renderAdminButton(userRole);
 
             document.getElementById('loginOverlay').style.display = 'none';
             document.getElementById('mainApp').style.display = 'block';
