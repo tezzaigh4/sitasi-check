@@ -492,12 +492,8 @@
         const previewAuthors = authorList.slice(0, 3).join(", ") + (authorList.length > 3 ? ", dkk." : "");
         const targetJurnalUrl = m?.article_url || m?.doi || "";
         const cleanOaId = String(m?.openalex_id || "").replace(/^\/+/, "");
-const oaWebUrl = cleanOaId ? ["https:/", "openalex.org", cleanOaId].join("/") : "";
-const scholarUrl = m?.title ? ["https:/", "https://google.com", "scholar?q="].join("/") + encodeURIComponent(m.title) : "";
-
-
-
-
+        const oaWebUrl = cleanOaId ? ["https:/", "openalex.org", cleanOaId].join("/") : "";
+const scholarUrl = m?.title ? ["https:/", "scholar." + "google.com", "scholar?q="].join("/") + encodeURIComponent(m.title) : "";
         const detailHtml = m
           ? `<div class="match-details">
               <strong>${escapeHtml(m.title)}</strong> (${escapeHtml(m.year)})
