@@ -434,15 +434,16 @@
         else text = generateBibTeX(m);
         await copyToClipboard(text, btnEl);
         }
-        async function copyAllValid(format, btnEl) {
-        const validMatches = lastResults.filter(r => r.match).map(r => r.match);
-        if (validMatches.length === 0) return;
-        let text = "";
-        if (format === "apa") text = validMatches.map(m => generateAPA(m)).join("\n\n");
-        else if (format === "vancouver") text = validMatches.map((m, i) => ${i + 1}. ${generateVancouver(m)}).join("\n");
-        else text = validMatches.map(m => generateBibTeX(m)).join("\n\n");
-        await copyToClipboard(text, btnEl);
-        }
+    async function copyAllValid(format, btnEl) {
+      const validMatches = lastResults.filter(r => r.match).map(r => r.match);
+      if (validMatches.length === 0) return;
+      let text = "";
+      if (format === "apa") text = validMatches.map(m => generateAPA(m)).join("\n\n");
+      else if (format === "vancouver") text = validMatches.map((m, i) => `${i + 1}. ${generateVancouver(m)}`).join("\n");
+      else text = validMatches.map(m => generateBibTeX(m)).join("\n\n");
+      await copyToClipboard(text, btnEl);
+    }
+
         async function copyToClipboard(text, btnEl) {
         try {
         await navigator.clipboard.writeText(text);
