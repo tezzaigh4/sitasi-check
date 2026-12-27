@@ -149,9 +149,13 @@
           <label for="confirmPassword">Konfirmasi Password</label>
           <input type="password" id="confirmPassword" placeholder="Ulangi password" minlength="6" />
         </div>
-
         <button type="submit" id="btnAuthSubmit" class="btn-login">Masuk</button>
         <div id="authError" class="error-msg"></div>
+          <div id="resendBox" style="display: none; text-align: center; margin-top: 10px;">
+          <button type="button" id="btnResend" onclick="resendVerification()" style="background: none; border: none; color: #2563eb; text-decoration: underline; font-size: 0.85rem; font-weight: 600; cursor: pointer; padding: 4px;">
+            Kirim ulang tautan verifikasi ke email
+          </button>
+        </div>
         <div id="authSuccess" class="success-msg"></div>
       </form>
     </div>
@@ -211,7 +215,7 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
     let sessionInterval = null;
     let currentAuthMode = 'login'; // 'login' atau 'register'
 
-    function switchAuthMode(mode) {
+        function switchAuthMode(mode) {
       currentAuthMode = mode;
       const tabLogin = document.getElementById('tabLogin');
       const tabRegister = document.getElementById('tabRegister');
@@ -220,9 +224,11 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
       const submitBtn = document.getElementById('btnAuthSubmit');
       const errorDiv = document.getElementById('authError');
       const successDiv = document.getElementById('authSuccess');
+      const resendBox = document.getElementById('resendBox');
 
       errorDiv.style.display = 'none';
       successDiv.style.display = 'none';
+      if (resendBox) resendBox.style.display = 'none';
 
       if (mode === 'register') {
         tabLogin.classList.remove('active');
@@ -239,6 +245,115 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
         submitBtn.textContent = 'Masuk';
       }
     }
+
+    document.getElementById('authForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const confirmPassword = document.getElementById('confirmPassword').value;
+      const btn = document.getElementById('btnAuthSubmit');
+      const errorDiv = document.getElementById('authError');
+      const successDiv = document.getElementById('authSuccess');
+      const resendBox = document.getElementById('resendBox');
+      const expiredMsg = document.getElementById('sessionExpiredMsg');
+
+      errorDiv.style.display = 'none';
+      successDiv.style.display = 'none';
+      if (resendBox) resendBox.style.display = 'none';
+      if (expiredMsg) expiredMsg.style.display = 'none';
+
+      if (currentAuthMode === 'register' && password !== confirmPassword) {
+        errorDiv.textContent = "Konfirmasi password tidak cocok.";
+        errorDiv.style.display = 'block';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = currentAuthMode === 'login' ? "Memproses..." : "Mendaftarkan...";
+
+      try {
+        const endpoint = currentAuthMode === 'login' ? '/api/login' : '/api/register';
+        const response = await fetch(API_BASE_URL + endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email, password: password })
+        });
+
+        const data = await response.json();
+
+        if (data && data.success) {
+          if (currentAuthMode === 'login') {
+            const expiryTime = Date.now() + SESSION_DURATION_MS;
+            localStorage.setItem('sitasi_token', data.data.token);
+            localStorage.setItem('sitasi_user', data.data.email);
+            localStorage.setItem('sitasi_expiry', String(expiryTime));
+
+            document.getElementById('loginOverlay').style.display = 'none';
+            document.getElementById('mainApp').style.display = 'block';
+            startSessionTimer(expiryTime);
+          } else {
+            document.getElementById('password').value = '';
+            switchAuthMode('login');
+            successDiv.textContent = data.message || "Registrasi berhasil! Silakan cek kotak masuk/spam email Anda untuk verifikasi sebelum login.";
+            successDiv.style.display = 'block';
+          }
+        } else {
+          errorDiv.textContent = (data && (data.message || data.error)) || "Proses gagal. Periksa kembali data Anda.";
+          errorDiv.style.display = 'block';
+          if (resendBox) {
+            resendBox.style.display = (data && data.needVerification) ? 'block' : 'none';
+          }
+        }
+      } catch (err) {
+        errorDiv.textContent = "Gagal terhubung ke server: " + err.message;
+        errorDiv.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = currentAuthMode === 'login' ? "Masuk" : "Daftar Sekarang";
+      }
+    });
+
+    async function resendVerification() {
+      const email = document.getElementById('email').value.trim();
+      const btnResend = document.getElementById('btnResend');
+      const errorDiv = document.getElementById('authError');
+      const successDiv = document.getElementById('authSuccess');
+
+      if (!email) {
+        errorDiv.textContent = "Masukkan alamat email Anda terlebih dahulu.";
+        errorDiv.style.display = 'block';
+        return;
+      }
+
+      btnResend.disabled = true;
+      btnResend.textContent = "Mengirim ulang email...";
+
+      try {
+        const response = await fetch(API_BASE_URL + "/api/resend-verification", {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email })
+        });
+        const data = await response.json();
+
+        if (data && data.success) {
+          errorDiv.style.display = 'none';
+          document.getElementById('resendBox').style.display = 'none';
+          successDiv.textContent = data.message;
+          successDiv.style.display = 'block';
+        } else {
+          errorDiv.textContent = (data && data.message) || "Gagal mengirim ulang email.";
+          errorDiv.style.display = 'block';
+        }
+      } catch (err) {
+        errorDiv.textContent = "Kesalahan jaringan: " + err.message;
+        errorDiv.style.display = 'block';
+      } finally {
+        btnResend.disabled = false;
+        btnResend.textContent = "Kirim ulang tautan verifikasi ke email";
+      }
+    }
+
 
     function startSessionTimer(expiryTime) {
       if (sessionInterval) clearInterval(sessionInterval);
