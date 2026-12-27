@@ -636,9 +636,9 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
       return [authorStr, yearStr, titleStr, journalPart].filter(Boolean).join(" ") + doiStr;
     }
 
-       function generateVancouver(m) {
-      const list = (m.authors || []).map(formatVancouverAuthor);
-      const auth = list.length > 6 ? list.slice(0, 6).join(", ") + ", et al." : (list.length ? list.join(", ") + "." : "");
+         function generateVancouver(m) {
+      const a = (m.authors || []).map(formatVancouverAuthor);
+      const auth = a.length > 6 ? a.slice(0, 6).join(", ") + ", et al." : (a.length ? a.join(", ") + "." : "");
       const ttl = m.title ? m.title.replace(/\.$/, "") + "." : "";
       const jrn = m.journal ? m.journal.replace(/\.$/, "") + "." : "";
       let pub = m.year && m.year !== "-" ? String(m.year) : "";
@@ -649,11 +649,11 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
     }
 
     function generateBibTeX(m) {
-      const last = (m.authors?.[0] || "anon").split(/\s+/).pop().toLowerCase().replace(/[^a-z0-9]/g, "");
-      const yr = m.year && m.year !== "-" ? m.year : "nodate";
-      const word = (m.title || "ref").split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+      const k1 = (m.authors?.[0] || "anon").split(/\s+/).pop().toLowerCase().replace(/[^a-z0-9]/g, "");
+      const k2 = m.year && m.year !== "-" ? m.year : "nodate";
+      const k3 = (m.title || "ref").split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9]/g, "");
       const doi = (m.doi || "").replace(/^https?:\/\/doi\.org\//i, "");
-      const rows = [
+      const f = [
         `  title = {${m.title || ""}}`,
         m.authors?.length ? `  author = {${m.authors.join(" and ")}}` : "",
         m.journal ? `  journal = {${m.journal}}` : "",
@@ -663,23 +663,21 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
         m.pages ? `  pages = {${m.pages}}` : "",
         doi ? `  doi = {${doi}}` : ""
       ].filter(Boolean).join(",\n");
-      return `@article{${last}${yr}${word},\n${rows}\n}`;
+      return `@article{${k1}${k2}${k3},\n${f}\n}`;
     }
 
-    async function copyCitation(idx, fmt, btn) {
-      const m = lastResults[idx]?.match;
+    async function copyCitation(i, fmt, btn) {
+      const m = lastResults[i]?.match;
       if (!m) return;
-      const txt = fmt === "apa" ? generateAPA(m) : (fmt === "vancouver" ? generateVancouver(m) : generateBibTeX(m));
-      await copyToClipboard(txt, btn);
+      const t = fmt === "apa" ? generateAPA(m) : (fmt === "vancouver" ? generateVancouver(m) : generateBibTeX(m));
+      await copyToClipboard(t, btn);
     }
 
     async function copyAllValid(fmt, btn) {
       const list = lastResults.filter(r => r.match).map(r => r.match);
       if (!list.length) return;
-      const txt = fmt === "apa"
-        ? list.map(generateAPA).join("\n\n")
-        : (fmt === "vancouver" ? list.map((m, i) => `${i + 1}. ${generateVancouver(m)}`).join("\n") : list.map(generateBibTeX).join("\n\n"));
-      await copyToClipboard(txt, btn);
+      const t = fmt === "apa" ? list.map(generateAPA).join("\n\n") : (fmt === "vancouver" ? list.map((m, i) => `${i + 1}. ${generateVancouver(m)}`).join("\n") : list.map(generateBibTeX).join("\n\n"));
+      await copyToClipboard(t, btn);
     }
 
     async function copyToClipboard(text, btn) {
@@ -688,66 +686,45 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
         const old = btn.textContent;
         btn.textContent = "Tersalin!";
         setTimeout(() => { btn.textContent = old; }, 1600);
-      } catch (e) {
-        alert("Gagal menyalin otomatis.");
-      }
+      } catch (e) { alert("Gagal menyalin."); }
     }
 
-    function escapeHtml(str) {
-      const d = document.createElement("div");
-      d.textContent = str || "";
-      return d.innerHTML;
-    }
+    function escapeHtml(s) { const d = document.createElement("div"); d.textContent = s || ""; return d.innerHTML; }
 
     function renderResults(results) {
-      const valid = results.filter(r => r.status === "VALID").length;
-      const warn = results.filter(r => r.status === "NOT_FOUND" || r.status === "ERROR").length;
-      const danger = results.filter(r => r.status === "RETRACTED" || r.status === "PREDATORY").length;
+      const v = results.filter(r => r.status === "VALID").length;
+      const w = results.filter(r => r.status === "NOT_FOUND" || r.status === "ERROR").length;
+      const d = results.filter(r => r.status === "RETRACTED" || r.status === "PREDATORY").length;
 
       document.getElementById("summaryGrid").innerHTML = `
         <div class="stat-box"><div class="stat-num">${results.length}</div><div class="stat-label">Total Diperiksa</div></div>
-        <div class="stat-box"><div class="stat-num" style="color:#166534;">${valid}</div><div class="stat-label">Terverifikasi</div></div>
-        <div class="stat-box"><div class="stat-num" style="color:#92400e;">${warn}</div><div class="stat-label">Tidak Ditemukan</div></div>
-        <div class="stat-box"><div class="stat-num" style="color:#991b1b;">${danger}</div><div class="stat-label">Retracted / Predator</div></div>`;
+        <div class="stat-box"><div class="stat-num" style="color:#166534;">${v}</div><div class="stat-label">Terverifikasi</div></div>
+        <div class="stat-box"><div class="stat-num" style="color:#92400e;">${w}</div><div class="stat-label">Tidak Ditemukan</div></div>
+        <div class="stat-box"><div class="stat-num" style="color:#991b1b;">${d}</div><div class="stat-label">Retracted / Predator</div></div>`;
 
       document.getElementById("bulkActions").innerHTML = results.some(r => r.match)
         ? `<button class="btn-copy" onclick="copyAllValid('apa', this)">Salin Semua APA 7th</button>
            <button class="btn-copy" onclick="copyAllValid('vancouver', this)">Salin Semua Vancouver</button>
-           <button class="btn-copy" onclick="copyAllValid('bibtex', this)">Salin Semua BibTeX</button>`
-        : "";
+           <button class="btn-copy" onclick="copyAllValid('bibtex', this)">Salin Semua BibTeX</button>` : "";
 
       document.getElementById("resultsList").innerHTML = results.map((item, idx) => {
-        const cls = (item.status === "RETRACTED" || item.status === "PREDATORY") ? "badge-danger"
-          : ((item.status === "NOT_FOUND" || item.status === "ERROR") ? "badge-warning" : "badge-valid");
+        const cls = (item.status === "RETRACTED" || item.status === "PREDATORY") ? "badge-danger" : ((item.status === "NOT_FOUND" || item.status === "ERROR") ? "badge-warning" : "badge-valid");
         const m = item.match;
-        const authors = (m?.authors || []).slice(0, 3).join(", ") + ((m?.authors?.length || 0) > 3 ? ", dkk." : "");
+        const auth = (m?.authors || []).slice(0, 3).join(", ") + ((m?.authors?.length || 0) > 3 ? ", dkk." : "");
         const jUrl = m?.article_url || m?.doi || "";
         const oaId = String(m?.openalex_id || "").replace(/^\/+/, "");
         const oaUrl = oaId ? ["https:/", "openalex.org", oaId].join("/") : "";
         const gsUrl = m?.title ? ["https:/", "google.com", "scholar?q="].join("/") + encodeURIComponent(m.title) : "";
 
-        const body = m
-          ? `<div class="match-details">
-              <strong>${escapeHtml(m.title)}</strong> (${escapeHtml(m.year)})
-              <div class="match-meta">
-                Penulis: ${escapeHtml(authors || "-")} &bull; Jurnal: <em>${escapeHtml(m.journal || "-")}</em> &bull; Disitasi: ${m.cited_by}x
-                ${jUrl ? ` &bull; <a href="${escapeHtml(jUrl)}" target="_blank" rel="noopener">Buka Jurnal</a>` : ""}
-                ${m.pdf_url ? ` &bull; <a href="${escapeHtml(m.pdf_url)}" target="_blank" rel="noopener">PDF</a>` : ""}
-                ${oaUrl ? ` &bull; <a href="${escapeHtml(oaUrl)}" target="_blank" rel="noopener">OpenAlex</a>` : ""}
-                ${gsUrl ? ` &bull; <a href="${escapeHtml(gsUrl)}" target="_blank" rel="noopener">Google Scholar</a>` : ""}
-              </div>
-              <div class="copy-bar">
-                <button class="btn-copy" onclick="copyCitation(${idx}, 'apa', this)">Salin APA</button>
-                <button class="btn-copy" onclick="copyCitation(${idx}, 'vancouver', this)">Salin Vancouver</button>
-                <button class="btn-copy" onclick="copyCitation(${idx}, 'bibtex', this)">Salin BibTeX</button>
-              </div>
-            </div>`
+        const body = m ? `<div class="match-details"><strong>${escapeHtml(m.title)}</strong> (${escapeHtml(m.year)})<div class="match-meta">Penulis: ${escapeHtml(auth || "-")} &bull; Jurnal: <em>${escapeHtml(m.journal || "-")}</em> &bull; Disitasi: ${m.cited_by}x${jUrl ? ` &bull; <a href="${escapeHtml(jUrl)}" target="_blank" rel="noopener">Buka Jurnal</a>` : ""}${m.pdf_url ? ` &bull; <a href="${escapeHtml(m.pdf_url)}" target="_blank" rel="noopener">PDF</a>` : ""}${oaUrl ? ` &bull; <a href="${escapeHtml(oaUrl)}" target="_blank" rel="noopener">OpenAlex</a>` : ""}${gsUrl ? ` &bull; <a href="${escapeHtml(gsUrl)}" target="_blank" rel="noopener">Google Scholar</a>` : ""}</div><div class="copy-bar"><button class="btn-copy" onclick="copyCitation(${idx}, 'apa', this)">Salin APA</button><button class="btn-copy" onclick="copyCitation(${idx}, 'vancouver', this)">Salin Vancouver</button><button class="btn-copy" onclick="copyCitation(${idx}, 'bibtex', this)">Salin BibTeX</button></div></div>`
           : `<div class="match-details">Referensi tidak ditemukan di database OpenAlex maupun Crossref.</div>`;
-
         return `<div class="result-item"><div class="result-header"><span class="badge ${cls}">${escapeHtml(item.badge)}</span></div><div class="raw-quote">${escapeHtml(item.input)}</div>${body}</div>`;
       }).join("");
     }
   </script>
+</body>
+</html>
+
 </body>
 </html>
 
