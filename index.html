@@ -164,8 +164,7 @@
   <div id="mainApp">
     <header>
       <a href="#" class="brand">SitasiCheck</a>
-      <nav class="nav-links">
-        <a href="admin.html" id="adminNavLink" style="display: none; background: #e0e7ff; color: #3730a3; padding: 4px 10px; border-radius: 6px; font-weight: 700;">Panel Admin</a>
+            <nav class="nav-links" id="mainNavLinks">
         <a href="#">TzDevPortal</a>
         <a href="#">JurnalFinder</a>
         <a href="#">JurnalCheck</a>
@@ -173,6 +172,7 @@
         <span id="sessionTimerDisplay" class="session-timer">Sesi: 30:00</span>
         <button type="button" class="btn-logout" onclick="logoutUser(false)">Keluar</button>
       </nav>
+
     </header>
 
     <main class="container">
@@ -287,6 +287,22 @@ LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 43
         btnResend.textContent = "Kirim ulang tautan verifikasi ke email";
       }
     }
+
+        function renderAdminButton(role) {
+      const nav = document.getElementById('mainNavLinks');
+      const existingBtn = document.getElementById('dynamicAdminBtn');
+      if (existingBtn) existingBtn.remove();
+
+      if (role === 'admin' && nav) {
+        const a = document.createElement('a');
+        a.id = 'dynamicAdminBtn';
+        a.href = ['admin', 'html'].join('.'); // Menyamarkan nama file dari pencarian teks biasa
+        a.textContent = 'Panel Admin';
+        a.style.cssText = 'background: #e0e7ff; color: #3730a3; padding: 4px 10px; border-radius: 6px; font-weight: 700;';
+        nav.insertBefore(a, nav.firstChild);
+      }
+    }
+
 
 
     function startSessionTimer(expiryTime) {
